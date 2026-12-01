@@ -815,11 +815,11 @@
     bdFs: () => { try { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => toast('Skrin penuh tidak disokong. Tambah app ke skrin utama.')); else toast('Skrin penuh tidak disokong. Tambah app ke skrin utama.'); } catch (e) {} setTimeout(() => { const cv = document.getElementById('bd'); if (cv) cv.width = 0; drawBoard(); }, 300); },
     bdSet: () => { BD.setOpen = !BD.setOpen; render(); },
     bdSaveSet: () => {
-      let v = (document.getElementById('bdMeet').value || '').trim().toLowerCase().replace(/\?.*$/, '').replace(/\/$/, '');
+      let v = (document.getElementById('bdMeet').value || '').trim().toLowerCase().replace(/\?.*$/, '').replace(/\/$/, '').replace(/^(https?:\/\/)?(meet\.google\.com\/)/, 'https://$2');
       if (v && !/^https:\/\/meet\.google\.com\/[a-z0-9-]{3,40}$/.test(v)) { if (/^[a-z]{3}-[a-z]{4}-[a-z]{3}$/.test(v)) v = 'https://meet.google.com/' + v; else { toast('Pautan Meet mesti bermula https://meet.google.com/'); return; } }
       const nv = document.getElementById('bdNext').value, next = nv ? new Date(nv).getTime() : 0;
       const upd = { meet: v, next: Math.round(next), dur: +document.getElementById('bdDur').value, note: (document.getElementById('bdNote').value || '').trim().slice(0, 120) };
-      FB.db.collection('am_classes').doc(BD.code).update(upd).then(() => { BD.setOpen = false; GU.classes = null; toast('Tetapan kelas disimpan'); render(); }).catch(() => toast('Tetapan tidak dapat disimpan. Semak peraturan Firestore.'));
+      FB.db.collection('am_classes').doc(BD.code).update(upd).then(() => { BD.setOpen = false; GU.classes = null; toast('Tetapan kelas disimpan'); render(); }).catch((e) => { if (v !== (BD.cls.meet || '')) FB.db.collection('am_classes').doc(BD.code).update({ meet: v }).then(() => toast('Pautan Meet disimpan. Jadual belum disimpan: tampal peraturan Firestore terkini.'), () => toast('Tidak dapat disimpan (' + ((e && e.code) || 'ralat') + '). Tampal peraturan Firestore terkini.')); else toast('Tidak dapat disimpan (' + ((e && e.code) || 'ralat') + '). Tampal peraturan Firestore terkini.'); });
     },
     bdInvite: () => {
       const t = inviteText(BD.cls, BD.code);
@@ -828,7 +828,7 @@
     },
     bdMeetEdit: () => { BD.meetEdit = true; render(); },
     bdMeetSave: () => {
-      let v = (document.getElementById('bdMeet').value || '').trim().toLowerCase().replace(/\?.*$/, '').replace(/\/$/, '');
+      let v = (document.getElementById('bdMeet').value || '').trim().toLowerCase().replace(/\?.*$/, '').replace(/\/$/, '').replace(/^(https?:\/\/)?(meet\.google\.com\/)/, 'https://$2');
       if (v && !/^https:\/\/meet\.google\.com\/[a-z0-9-]{3,40}$/.test(v)) { if (/^[a-z]{3}-[a-z]{4}-[a-z]{3}$/.test(v)) v = 'https://meet.google.com/' + v; else { toast('Pautan mesti bermula https://meet.google.com/'); return; } }
       FB.db.collection('am_classes').doc(BD.code).update({ meet: v }).then(() => { BD.meetEdit = false; toast(v ? 'Pautan Meet disimpan' : 'Pautan Meet dibuang'); render(); }).catch(() => toast('Pautan tidak dapat disimpan. Semak peraturan Firestore.'));
     },

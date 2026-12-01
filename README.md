@@ -16,10 +16,10 @@ Alamat: https://aplikasia.github.io/addmath/
 - `lib.js`: alat matematik dan pembentuk pilihan jawapan.
 - `t4a.js`, `t4b.js`, `t5.js`: nota dan penjana soalan setiap bab.
 - `app.js`, `style.css`, `index.html`: aplikasi.
-- `firestore.rules`: peraturan Firestore GABUNGAN (MyPrompter + AddMath) untuk projek `myprompter-c8014`.
+- `firestore.rules`: peraturan Firestore untuk projek Firebase AddMath.
 
 ## Tetapan
-Projek Firebase dikongsi dengan MyPrompter. Tampal `firestore.rules` di
-https://console.firebase.google.com/project/myprompter-c8014/firestore/rules dan tekan Publish.
+Projek Firebase sendiri (bukan MyPrompter). Tetapan sambungan dalam `config.js`.
+Tampal `firestore.rules` di Firebase Console → Firestore Database → Rules, kemudian tekan Publish.
 
 Format jalan kerja dan pembahagian markah ialah panduan, bukan skema rasmi SPM. Kandungan perlu disemak guru.

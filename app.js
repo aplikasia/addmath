@@ -42,7 +42,7 @@
     const go = () => {
       const d = Object.assign({}, P, { updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
       if (!P._created) { d.createdAt = firebase.firestore.FieldValue.serverTimestamp(); }
-      delete d._created;
+      delete d._created; delete d.teacher;
       FB.db.collection('am_users').doc(U.uid).set(d, { merge: true }).then(() => { if (!P._created) { P._created = true; ls.set(pkey(), P); } }).catch(() => {});
       pushMember();
     };
@@ -182,7 +182,6 @@
     return `${top(edit ? 'Akaun' : 'Selamat datang', edit ? 'Ubah profil' : 'Daftar', edit ? '#/akaun' : '')}
     <div class="wrap" style="gap:16px">
       ${edit ? '' : '<p class="mut" style="margin:0;font-size:14px">Beritahu kami sedikit tentang diri anda supaya latihan ikut silibus tingkatan anda.</p>'}
-      <div style="display:flex;flex-direction:column;gap:8px"><span style="font-size:13px;font-weight:700">Saya seorang</span><div class="seg" role="group" aria-label="Peranan">${[[false, 'Murid'], [true, 'Guru']].map(([v, t]) => `<button data-act="dfRole" data-v="${v ? 1 : 0}" class="${f.teacher === v ? 'on' : ''}" aria-pressed="${f.teacher === v}">${t}</button>`).join('')}</div></div>
       <label class="f">${f.teacher ? 'Nama (dipaparkan kepada murid)' : 'Nama panggilan'}<input class="inp" id="dfName" maxlength="40" placeholder="${f.teacher ? 'Contoh: Cikgu Aminah' : 'Contoh: Aqil Zakwan'}" value="${esc(f.name)}"></label>
       <div style="display:flex;flex-direction:column;gap:8px"><span style="font-size:13px;font-weight:700">${f.teacher ? 'Tingkatan yang diajar (paparan utama)' : 'Tingkatan'}</span>
         ${[[4, 'Tingkatan 4', '10 bab, dari Fungsi hingga Nombor Indeks'], [5, 'Tingkatan 5 (SPM)', '8 bab Tingkatan 5, ulang kaji Tingkatan 4 dan kertas Trial SPM']].map(([v, t, s]) => `<button class="pick ${f.form === v ? 'on' : ''}" data-act="dfForm" data-v="${v}" aria-pressed="${f.form === v}"><span class="ic">T${v}</span><span><b style="font-size:15px">${t}</b><br><span class="mut sm">${s}</span></span></button>`).join('')}
@@ -372,16 +371,16 @@
       <div class="card"><div class="row sp"><span><b>${P.teacher ? 'Guru' : 'Murid'} · ${P.form === 4 ? 'Tingkatan 4' : 'Tingkatan 5'}</b><br><span class="mut sm">${LOCAL ? 'Tanpa akaun · disimpan dalam peranti ini' : esc(U.email || '')}</span></span><a class="btn o" style="width:auto;padding:8px 12px;font-size:13px" href="#/daftar/ubah">Ubah</a></div></div>
       ${P.teacher ? '' : `<div class="card"><h2>Kelas</h2>`}${P.teacher ? '' : LOCAL ? '<span class="mut">Log masuk dengan Google untuk menyertai kelas guru.</span>' : P.classCode ? `<span class="mut">Anda dalam kelas <b>${esc(P.classCode)}</b>. Guru anda boleh melihat ringkasan kemajuan anda.</span><button class="btn o" data-act="leaveClass">Keluar kelas</button>` : `<span class="mut">Masukkan kod kelas daripada guru anda.</span><div class="row"><input class="inp" id="clsCode" maxlength="6" placeholder="Contoh: K7Q2MX" style="text-transform:uppercase"><button class="btn" style="width:auto" data-act="joinClass">Sertai</button></div>`}${P.teacher ? '' : '</div>'}
       ${ADMIN ? '<div class="card" style="border:2px solid var(--pri)"><h2>Admin</h2><span class="mut">Statistik pengguna, senarai murid dan semua kelas.</span><a class="btn" href="#/admin">Panel admin</a></div>' : ''}
-      ${LOCAL ? '' : P.teacher ? `<div class="card"><h2>Guru</h2><span class="mut">Cipta kelas dan lihat kemajuan murid anda.</span><a class="btn" href="#/guru">Papan pemuka guru</a></div>` : `<div class="card"><h2>Anda seorang guru?</h2><span class="mut">Tukar ke akaun guru di Ubah profil untuk mencipta kelas dan melihat kemajuan murid.</span><a class="btn o" href="#/daftar/ubah">Tukar ke akaun guru</a></div>`}
+      ${LOCAL ? '' : P.teacher ? `<div class="card"><h2>Guru</h2><span class="mut">Cipta kelas dan lihat kemajuan murid anda.</span><a class="btn" href="#/guru">Papan pemuka guru</a></div>` : `<div class="card"><h2>Anda seorang guru?</h2><span class="mut">Akaun guru diberi oleh admin. Hantar ID pengguna anda (di bawah) kepada admin untuk dijadikan akaun guru.</span></div>`}
       ${LOCAL ? '<button class="btn" data-act="google">Log masuk dengan Google</button>' : '<button class="btn o" data-act="logout">Log keluar</button>'}
-      ${LOCAL ? '' : `<div class="card" style="gap:6px"><h2>ID pengguna</h2><span class="mut sm">Diperlukan untuk menjadikan akaun ini admin.</span><div class="row"><code style="flex:1;min-width:0;overflow-wrap:anywhere;font-size:13px;background:var(--bg);padding:8px 10px;border-radius:8px">${esc(U.uid)}</code><button class="btn o" style="width:auto;padding:8px 12px;font-size:13px" data-act="copyUid">Salin</button></div></div>`}
+      ${LOCAL ? '' : `<div class="card" style="gap:6px"><h2>ID pengguna</h2><span class="mut sm">Hantar kepada admin untuk dijadikan akaun guru atau admin.</span><div class="row"><code style="flex:1;min-width:0;overflow-wrap:anywhere;font-size:13px;background:var(--bg);padding:8px 10px;border-radius:8px">${esc(U.uid)}</code><button class="btn o" style="width:auto;padding:8px 12px;font-size:13px" data-act="copyUid">Salin</button></div></div>`}
       <p class="mut sm">Kandungan mengikut DSKP KSSM Matematik Tambahan. Format jalan kerja dan pembahagian markah K/N ialah panduan, bukan skema rasmi SPM.</p>
     </div>` + nav('akaun');
 
   let GU = { classes: null, open: null, members: null };
   V.guru = () => {
     if (LOCAL || !FB) return `${top('Guru', 'Papan pemuka guru', '#/akaun')}<div class="wrap"><span class="mut">Log masuk dengan Google untuk menggunakan papan pemuka guru.</span></div>` + nav('akaun');
-    if (!P.teacher && !ADMIN) return `${top('Guru', 'Papan pemuka guru', '#/akaun')}<div class="wrap"><span class="mut">Papan pemuka ini untuk akaun guru.</span><a class="btn" href="#/daftar/ubah">Tukar ke akaun guru</a></div>` + nav('akaun');
+    if (!P.teacher && !ADMIN) return `${top('Guru', 'Papan pemuka guru', '#/akaun')}<div class="wrap"><span class="mut">Papan pemuka ini untuk akaun guru. Akaun guru diberi oleh admin.</span></div>` + nav('akaun');
     if (!GU.classes) { loadClasses(); return `${top('Guru', 'Papan pemuka guru', '#/akaun')}<div class="spin"></div>` + nav('akaun'); }
     if (GU.open) {
       const m = GU.members;
@@ -435,6 +434,7 @@
       return `${top('Admin · murid', esc(u.name || '(tiada nama)'), '#/admin')}
       <div class="wrap"><div class="grid3">${[['Tingkatan', u.form || '-'], ['Penguasaan', Math.round(st.pct) + '%'], ['Soalan', st.ans]].map(([k, v]) => `<div class="card" style="padding:10px;gap:2px"><span class="mut sm" style="font-weight:700">${k}</span><b style="font-size:16px">${v}</b></div>`).join('')}</div>
         <div class="card" style="gap:6px"><span class="mut sm">Aktif terakhir: <b>${fmtD(tsMs(u.updatedAt))}</b> · Daftar: <b>${fmtD(tsMs(u.createdAt))}</b></span><span class="mut sm">Kelas: <b>${esc(u.classCode || '-')}</b> · Bab diajar T4: ${esc(arr(u.taught && u.taught['4']).join(', ') || '-')} · T5: ${esc(arr(u.taught && u.taught['5']).join(', ') || '-')}</span></div>
+        <div class="card" style="gap:8px"><span><b>${u.teacher ? 'Akaun guru' : 'Akaun murid'}</b><br><span class="mut sm">${u.teacher ? 'Boleh mencipta kelas dan melihat kemajuan murid.' : 'Jadikan guru untuk membenarkan cipta kelas.'}</span></span><button class="btn ${u.teacher ? 'o' : ''}" data-act="adTeacher" data-v="${esc(u.id)}">${u.teacher ? 'Buang status guru' : 'Jadikan guru'}</button></div>
         <div class="card"><h2>Penguasaan setiap bab</h2>${CH.map((c) => { const k = CHK(c), p = st.per[k]; return p == null ? '' : `<div class="heat"><span style="width:40px;font-weight:700;color:var(--mut)">T${c.form}·${c.n}</span><span style="flex:1;min-width:0;font-weight:600">${esc(c.name)}</span><span class="c" style="${p >= 70 ? 'background:var(--ok);color:#fff' : p >= 45 ? 'background:#DCE2FA;color:var(--pri3)' : 'background:var(--bad2);color:var(--bad)'}">${Math.round(p)}%</span></div>`; }).join('') || '<span class="mut">Belum menjawab soalan.</span>'}</div></div>` + nav('akaun');
     }
     const U0 = AD.users, wk = Date.now() - 7 * 864e5, q = AD.q.toLowerCase();
@@ -489,13 +489,12 @@
   const ACT = {
     google: () => signIn(),
     local: () => { LOCAL = true; U = { uid: 'local' }; ls.set('am.mode', 'local'); P = ls.get(pkey(), null) || blank(''); render(); },
-    dfRole: (d) => { V._df.name = document.getElementById('dfName').value; V._df.teacher = d.v === '1'; render(); },
     dfForm: (d) => { V._df.name = document.getElementById('dfName').value; V._df.form = +d.v; render(); },
     dfCh: (d) => { V._df.name = document.getElementById('dfName').value; const T = V._df.t[String(V._df.form)], n = +d.v, i = T.indexOf(n); if (i >= 0) T.splice(i, 1); else T.push(n); render(); },
     dfSave: () => {
       const nm = document.getElementById('dfName').value.trim().slice(0, 40);
       if (!nm) { toast('Sila isi nama panggilan.'); document.getElementById('dfName').focus(); return; }
-      const f = V._df; P.name = nm; P.form = f.form; P.teacher = !!f.teacher;
+      const f = V._df; P.name = nm; P.form = f.form;
       if (f.teacher) { f.t['4'] = ALL4.slice(); f.t['5'] = [1, 2, 3, 4, 5, 6, 7, 8]; } P.taught = { '4': f.t['4'].sort((a, b) => a - b), '5': f.t['5'].sort((a, b) => a - b) };
       V._df = null; homeForm = P.form; save(true); location.hash = '#/'; render(); toast('Profil disimpan');
     },
@@ -541,6 +540,11 @@
     openClass: (d) => openClass(d.v),
     guruRefresh: () => openClass(GU.open.id),
     copyUid: () => { try { navigator.clipboard.writeText(U.uid).then(() => toast('ID pengguna disalin')); } catch (e) { toast(U.uid); } },
+    adTeacher: (d) => {
+      const u = AD.users.find((x) => x.id === d.v); if (!u) return; const nv = !u.teacher;
+      if (!confirm(nv ? 'Jadikan ' + (u.name || 'pengguna ini') + ' sebagai guru?' : 'Buang status guru ' + (u.name || 'pengguna ini') + '?')) return;
+      FB.db.collection('am_users').doc(u.id).update({ teacher: nv }).then(() => { u.teacher = nv; if (U && u.id === U.uid) P.teacher = nv; toast(nv ? 'Akaun guru diaktifkan' : 'Status guru dibuang'); render(); }).catch(() => toast('Gagal dikemas kini. Semak peraturan Firestore.'));
+    },
     adReload: () => { AD.users = null; render(); },
     adClass: (d) => { GU.classes = AD.classes; location.hash = '#/guru'; openClass(d.v); },
     logout: () => { if (!confirm('Log keluar?')) return; FB.auth.signOut(); }

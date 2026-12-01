@@ -20,7 +20,12 @@ service cloud.firestore {
     match /am_users/{uid} {
       allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
       allow delete: if signedIn() && request.auth.uid == uid;
-      allow create, update: if signedIn() && request.auth.uid == uid && amUserOk(request.resource.data);
+      // Pengguna tidak boleh menetapkan status guru sendiri; hanya admin
+      allow create: if signedIn() && request.auth.uid == uid && amUserOk(request.resource.data)
+        && (!('teacher' in request.resource.data) || request.resource.data.teacher == false);
+      allow update: if signedIn() && amUserOk(request.resource.data) && (
+        (request.auth.uid == uid && request.resource.data.get('teacher', false) == resource.data.get('teacher', false))
+        || (isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['teacher'])));
     }
     match /am_classes/{code} {
       allow get: if signedIn();

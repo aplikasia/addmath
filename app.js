@@ -801,7 +801,7 @@
   };
   function drawBoard() {
     const cv = document.getElementById('bd'); if (!cv || !BD) return;
-    const wrap = document.getElementById('bdWrap'); let cw = wrap.clientWidth; if (BD.full) cw = Math.min(cw, Math.floor((window.innerHeight - 150) * BW / BH)); if (BD.solo) { const used = wrap.getBoundingClientRect().top + window.scrollY + 34; cw = Math.min(cw, Math.max(240, Math.floor((window.innerHeight - used) * BW / BH))); } wrap.style.maxWidth = BD.full || BD.solo ? cw + 'px' : ''; const dpr = window.devicePixelRatio || 1, ch = Math.round(cw * BH / BW);
+    const wrap = document.getElementById('bdWrap'); let cw = (wrap.parentElement ? wrap.parentElement.clientWidth : wrap.clientWidth + 2) - 2; if (BD.full) cw = Math.min(cw, Math.floor((window.innerHeight - 150) * BW / BH)); if (BD.solo) { const used = wrap.getBoundingClientRect().top + window.scrollY + 34; cw = Math.min(cw, Math.max(240, Math.floor((window.innerHeight - used) * BW / BH))); } wrap.style.maxWidth = BD.full || BD.solo ? (cw + 2) + 'px' : ''; const dpr = window.devicePixelRatio || 1, ch = Math.round(cw * BH / BW);
     if (cv.width !== Math.round(cw * dpr) || cv.style.height !== Math.round(cw * BH / BW) + 'px') { cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr); cv.style.height = ch + 'px'; }
     const g = cv.getContext('2d'), k = (cw * dpr) / BW;
     g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);

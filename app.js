@@ -519,9 +519,16 @@
   let BD = null, MYCLS = null, myClsUnsub = null;
   const htmlText = (h) => String(h).replace(/<span class="fr"><span>(.*?)<\/span><span>(.*?)<\/span><\/span>/g, '($1)/($2)').replace(/<sup>(.*?)<\/sup>/g, '^$1').replace(/<sub>(.*?)<\/sub>/g, '_$1').replace(/<br>/g, '\n').replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
   function boardClose() {
-    if (!BD) return; try { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch (e) {} BD.unsubC && BD.unsubC(); BD.unsubS && BD.unsubS(); BD.unsubP && BD.unsubP(); BD.unsubM && BD.unsubM(); clearInterval(BD.hb);
+    wakeOff(); if (!BD) return; try { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch (e) {} BD.unsubC && BD.unsubC(); BD.unsubS && BD.unsubS(); BD.unsubP && BD.unsubP(); BD.unsubM && BD.unsubM(); clearInterval(BD.hb);
     if (BD.presOn) FB.db.collection('am_classes').doc(BD.code).collection('presence').doc(U.uid).delete().catch(() => {});
     BD = null;
+  }
+  let wakeLk = null;
+  function wakeOn() { try { if (!wakeLk && navigator.wakeLock) navigator.wakeLock.request('screen').then((l) => { wakeLk = l; l.addEventListener('release', () => { wakeLk = null; }); }).catch(() => {}); } catch (e) {} }
+  function wakeOff() { try { if (wakeLk) wakeLk.release(); } catch (e) {} wakeLk = null; }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && BD && BD.solo) wakeOn(); });
+  function presenceStop() {
+    if (!BD || !BD.presOn) return; BD.presOn = false; clearInterval(BD.hb); BD.unsubP && BD.unsubP(); BD.unsubM && BD.unsubM(); BD.unsubP = BD.unsubM = null;
   }
   function presenceStart() {
     if (!BD || BD.presOn || !BD.cls) return; BD.presOn = true;
@@ -558,7 +565,6 @@
       if (!snap.exists) { BD.err = 'Kelas tidak dijumpai.'; render(); return; }
       const prev = BD.cls; BD.cls = snap.data(); BD.page = BD.cls.page || 1;
       const teach = BD.cls.teacher === U.uid;
-      if (!prev) presenceStart();
       if (!prev || prev.page !== BD.cls.page || prev.q !== BD.cls.q || prev.live !== BD.cls.live || prev.name !== BD.cls.name || prev.meet !== BD.cls.meet || prev.next !== BD.cls.next || prev.note !== BD.cls.note || prev.dur !== BD.cls.dur) render(); else drawBoard();
     }, () => { if (BD) { BD.err = 'Anda tidak mempunyai akses ke papan kelas ini.'; render(); } });
     BD.unsubS = ref.collection('strokes').onSnapshot((qs) => {
@@ -570,12 +576,36 @@
   }
   const isTeach = () => BD && BD.cls && BD.cls.teacher === U.uid;
   const canWatch = () => BD && BD.cls && (BD.cls.teacher === U.uid || ADMIN);
-  V.papan = (code) => {
+  const soloLink = (code) => APPURL + '#/papan/' + code + '/tulis';
+  V.papanSolo = (code) => {
+    const c = BD.cls, pages = Math.max(c.page || 1, ...Object.values(BD.strokes).map((x) => x.p || 1));
+    const sb = 'width:auto;padding:7px 11px;font-size:13px';
+    return `<div class="solo">
+      <div class="solo-bar">
+        <a class="btn o" style="${sb}" href="#/papan/${esc(code)}" aria-label="Keluar mod papan">‹ Keluar</a>
+        <span class="solo-nm"><span aria-hidden="true" style="display:inline-block;width:9px;height:9px;border-radius:99px;background:${c.live ? '#12B76A' : '#98A2B3'};margin-right:6px"></span>${esc(c.name || code)}</span>
+        <span class="row" style="gap:6px">${PENS.map(([col, nm]) => `<button data-act="bdPen" data-v="${col}" aria-label="Pen ${nm}" aria-pressed="${!BD.erase && BD.color === col}" style="width:34px;height:34px;border-radius:99px;background:${col};border:${!BD.erase && BD.color === col ? '3px solid #FFB020' : '2px solid #fff'};box-shadow:0 0 0 1px var(--line)"></button>`).join('')}</span>
+        <button class="btn o" style="${sb};${BD.w === 8 ? 'background:var(--pri2)' : ''}" data-act="bdWidth">${BD.w === 8 ? 'Tebal' : 'Nipis'}</button>
+        <button class="btn o" style="${sb};${BD.erase ? 'background:var(--pri);color:#fff' : ''}" data-act="bdErase" aria-pressed="${BD.erase}">Pemadam</button>
+        <button class="btn o" style="${sb}" data-act="bdUndo">Buat asal</button>
+        <button class="btn o" style="${sb};border-color:#B42318;color:#B42318" data-act="bdClear">Kosongkan</button>
+        <span class="row" style="gap:6px;margin-left:auto"><button class="btn o" style="${sb}" data-act="bdPage" data-v="-1" ${BD.page > 1 ? '' : 'disabled'} aria-label="Halaman sebelum">‹</button><b style="font-size:13px;white-space:nowrap">Hal ${BD.page} / ${pages}</b><button class="btn o" style="${sb}" data-act="bdPage" data-v="1" aria-label="Halaman seterusnya">›</button></span>
+        <button class="btn o" style="${sb}" data-act="bdFs">Skrin penuh</button>
+      </div>
+      ${c.q ? `<div class="solo-q"><b style="color:var(--pri)">Soalan:</b> ${esc(c.q)}</div>` : ''}
+      <div id="bdWrap" style="position:relative;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;touch-action:none;margin:0 auto;width:100%"><canvas id="bd" style="display:block;width:100%;cursor:crosshair" aria-label="Papan putih kelas"></canvas></div>
+      <span class="mut sm center" id="soloHint">${BD.penOnly ? 'Mod pen: sentuhan jari diabaikan' : 'Peranti ini papan tulis sahaja. Google Meet dan kehadiran di peranti guru yang satu lagi.'}${window.innerHeight > window.innerWidth ? '<br><b>Pusingkan tablet ke melintang untuk papan yang lebih besar.</b>' : ''}</span>
+    </div>`;
+  };
+  V.papan = (code, mode) => {
     if (LOCAL || !FB) return `${top('Kelas maya', 'Papan kelas', '#/')}<div class="wrap"><span class="mut">Log masuk dengan Google untuk menyertai kelas maya.</span></div>` + nav('');
     boardOpen(code);
     const back = isTeach() ? '#/guru/' + code : ADMIN ? '#/admin' : '#/';
     if (BD.err) return `${top('Kelas maya', 'Papan kelas', back)}<div class="wrap"><span class="mut">${esc(BD.err)}</span></div>` + nav('');
     if (!BD.cls) return `${top('Kelas maya', 'Papan kelas', back)}<div class="spin"></div>` + nav('');
+    BD.solo = mode === 'tulis' && isTeach();
+    if (BD.solo) { presenceStop(); wakeOn(); return V.papanSolo(code); }
+    wakeOff(); presenceStart();
     const c = BD.cls, T = isTeach(), pages = Math.max(c.page || 1, ...Object.values(BD.strokes).map((x) => x.p || 1));
     const live = c.live ? '<span class="tag t4">● Berlangsung</span>' : '<span class="tag t0">Tidak berlangsung</span>';
     let h = `${BD.full ? '' : top('Kelas maya · ' + esc(code), esc(c.name || 'Kelas'), back)}
@@ -593,7 +623,11 @@
           <label class="f">Pautan Google Meet<input class="inp" id="bdMeet" inputmode="url" placeholder="https://meet.google.com/abc-defg-hij" value="${esc(c.meet || '')}"></label>
           <a class="lnk" style="text-align:left;padding:0" href="https://meet.google.com/new" target="_blank" rel="noopener">Cipta mesyuarat Google Meet baharu, kemudian salin pautannya ke atas</a>
           <button class="btn" data-act="bdSaveSet">Simpan tetapan</button>` : '<span class="mut sm">Pautan Meet, jadual dan topik kelas.</span>'}
-        <button class="btn o" data-act="bdInvite">Jemput murid (WhatsApp / kongsi)</button></div>` : ''}
+        <button class="btn o" data-act="bdInvite">Jemput murid (WhatsApp / kongsi)</button></div>
+      <div class="card" style="gap:8px"><h2>Papan tulis di peranti kedua</h2><span class="mut sm">Log masuk akaun guru yang sama di tablet, kemudian buka pautan ini (atau imbas kod QR). Tablet akan jadi papan tulis sahaja. Peranti ini kekal untuk Google Meet, soalan dan kehadiran.</span>
+        ${BD.qr ? `<img alt="Kod QR pautan papan tulis" width="180" height="180" style="align-self:center;border-radius:8px" src="https://api.qrserver.com/v1/create-qr-code/?size=360x360&margin=8&data=${encodeURIComponent(soloLink(code))}">` : ''}
+        <div class="grid2"><button class="btn o" style="font-size:13px;padding:10px" data-act="bdSoloCopy">Salin pautan</button><button class="btn o" style="font-size:13px;padding:10px" data-act="bdQr">${BD.qr ? 'Tutup kod QR' : 'Kod QR'}</button></div>
+        <a class="lnk" style="padding:0" href="#/papan/${esc(code)}/tulis">Atau jadikan peranti ini papan tulis sahaja</a></div>` : ''}
       ${c.q ? `<div class="card" style="gap:6px;border-color:#8FA0EC"><div class="row sp"><b style="font-size:13px;color:var(--pri)">Soalan</b>${T ? '<button class="lnk" data-act="bdQClear" style="padding:0">Buang</button>' : ''}</div><div class="q" style="white-space:pre-line;font-size:15px">${esc(c.q)}</div></div>` : ''}
       ${c.meet ? `<a class="btn g" href="${esc(c.meet)}" target="_blank" rel="noopener">${T ? 'Buka Google Meet' : c.live ? 'Sertai video (Google Meet)' : 'Buka Google Meet kelas'}</a>` : ''}</div>`;
     if (T) {
@@ -612,7 +646,7 @@
   };
   function drawBoard() {
     const cv = document.getElementById('bd'); if (!cv || !BD) return;
-    const wrap = document.getElementById('bdWrap'); let cw = wrap.clientWidth; if (BD.full) cw = Math.min(cw, Math.floor((window.innerHeight - 150) * BW / BH)); wrap.style.maxWidth = BD.full ? cw + 'px' : ''; const dpr = window.devicePixelRatio || 1, ch = Math.round(cw * BH / BW);
+    const wrap = document.getElementById('bdWrap'); let cw = wrap.clientWidth; if (BD.full) cw = Math.min(cw, Math.floor((window.innerHeight - 150) * BW / BH)); if (BD.solo) { const used = wrap.getBoundingClientRect().top + window.scrollY + 34; cw = Math.min(cw, Math.max(240, Math.floor((window.innerHeight - used) * BW / BH))); } wrap.style.maxWidth = BD.full || BD.solo ? cw + 'px' : ''; const dpr = window.devicePixelRatio || 1, ch = Math.round(cw * BH / BW);
     if (cv.width !== Math.round(cw * dpr) || cv.style.height !== Math.round(cw * BH / BW) + 'px') { cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr); cv.style.height = ch + 'px'; }
     const g = cv.getContext('2d'), k = (cw * dpr) / BW;
     g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
@@ -635,7 +669,7 @@
     drawBoard();
     const cv = document.getElementById('bd'); if (!cv || !isTeach()) return;
     const pos = (e) => { const r = cv.getBoundingClientRect(); return [Math.round(((e.clientX - r.left) / r.width) * BW), Math.round(((e.clientY - r.top) / r.height) * BH)]; };
-    cv.addEventListener('pointerdown', (e) => { if (e.pointerType === 'pen' && !BD.penOnly) { BD.penOnly = true; const n0 = document.querySelector('.room-main .mut.sm'); if (n0) n0.textContent = 'Mod pen: sentuhan jari diabaikan'; } if (BD.penOnly && e.pointerType === 'touch') return; e.preventDefault(); cv.setPointerCapture(e.pointerId); BD.cur = { pts: [pos(e)], c: BD.erase ? '#FFFFFF' : BD.color, w: BD.erase ? 24 : BD.w, p: BD.page, t: Date.now() }; drawBoard(); });
+    cv.addEventListener('pointerdown', (e) => { if (e.pointerType === 'pen' && !BD.penOnly) { BD.penOnly = true; const n0 = document.getElementById('soloHint') || document.querySelector('.room-main .mut.sm'); if (n0) n0.textContent = 'Mod pen: sentuhan jari diabaikan'; } if (BD.penOnly && e.pointerType === 'touch') return; e.preventDefault(); cv.setPointerCapture(e.pointerId); BD.cur = { pts: [pos(e)], c: BD.erase ? '#FFFFFF' : BD.color, w: BD.erase ? 24 : BD.w, p: BD.page, t: Date.now() }; drawBoard(); });
     cv.addEventListener('pointermove', (e) => { if (!BD || !BD.cur || (BD.penOnly && e.pointerType === 'touch')) return; const q = pos(e), l = BD.cur.pts[BD.cur.pts.length - 1]; if (Math.abs(q[0] - l[0]) + Math.abs(q[1] - l[1]) >= 3) { BD.cur.pts.push(q); drawBoard(); } });
     const end = () => {
       if (!BD || !BD.cur) return; const st = BD.cur; BD.cur = null;
@@ -679,18 +713,18 @@
     else if (r === 'graf') html = V.graf();
     else if (r === 'akaun') html = V.akaun();
     else if (r === 'guru') html = V.guru(a);
-    else if (r === 'papan') html = V.papan(a);
+    else if (r === 'papan') html = V.papan(a, b);
     else if (r === 'admin') html = V.admin(a, b);
     else if (r === 'daftar') html = V.daftar(true);
     else html = V.notfound();
-    app.className = (r === 'latihan' || (r === 'trial' && a === 'run' && TR && !TR.done) || r === 'daftar') ? 'nonav' : '';
+    app.className = (r === 'latihan' || (r === 'trial' && a === 'run' && TR && !TR.done) || r === 'daftar') ? 'nonav' : (r === 'papan' && BD && BD.solo) ? 'nonav solo-app' : '';
     app.innerHTML = html;
     if (r === 'papan') { boardMount(); showPresence(); }
     if (r === 'trial' && a === 'run' && TR && !TR.done) {
       const tick = () => { const left = Math.max(0, TR.end - Date.now()), el = document.getElementById('trT'); if (el) el.textContent = Math.floor(left / 3600000) + ':' + String(Math.floor(left / 60000) % 60).padStart(2, '0') + ':' + String(Math.floor(left / 1000) % 60).padStart(2, '0'); if (!left) { toast('Masa tamat. Kertas dihantar.'); trialSubmit(); } };
       tick(); trTick = setInterval(tick, 1000);
     }
-    if (r === 'papan' && BD && canWatch()) trTick = setInterval(showPresence, 15000);
+    if (r === 'papan' && BD && canWatch() && !BD.solo) trTick = setInterval(showPresence, 15000);
   }
   let lastRoute = '';
   window.addEventListener('hashchange', () => { const k = location.hash; if (k !== lastRoute) { lastRoute = k; if (!/^#\/papan/.test(k)) boardClose(); if (!/^#\/daftar/.test(k)) V._df = null; homeEdit = false; render(); window.scrollTo(0, 0); } });
@@ -776,6 +810,9 @@
       try { if (BD.full && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); else if (!BD.full && document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch (e) {}
       render(); window.scrollTo(0, 0);
     },
+    bdSoloCopy: () => { const l = soloLink(BD.code); try { navigator.clipboard.writeText(l).then(() => toast('Pautan papan tulis disalin'), () => toast(l)); } catch (e) { toast(l); } },
+    bdQr: () => { BD.qr = !BD.qr; render(); },
+    bdFs: () => { try { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => toast('Skrin penuh tidak disokong. Tambah app ke skrin utama.')); else toast('Skrin penuh tidak disokong. Tambah app ke skrin utama.'); } catch (e) {} setTimeout(() => { const cv = document.getElementById('bd'); if (cv) cv.width = 0; drawBoard(); }, 300); },
     bdSet: () => { BD.setOpen = !BD.setOpen; render(); },
     bdSaveSet: () => {
       let v = (document.getElementById('bdMeet').value || '').trim().toLowerCase().replace(/\?.*$/, '').replace(/\/$/, '');

@@ -36,16 +36,19 @@ service cloud.firestore {
       allow get: if signedIn();
       allow list: if signedIn() && (resource.data.teacher == request.auth.uid || isAdmin());
       allow create: if isAdmin() && code.matches('^[A-Z0-9]{6}$')
-        && request.resource.data.keys().hasOnly(['teacher', 'name', 'form', 'createdAt', 'live', 'liveAt', 'q', 'page', 'meet'])
+        && request.resource.data.keys().hasOnly(['teacher', 'name', 'form', 'createdAt', 'live', 'liveAt', 'q', 'page', 'meet', 'next', 'dur', 'note'])
         && request.resource.data.teacher is string
         && request.resource.data.name is string && request.resource.data.name.size() <= 60;
       allow update: if signedIn() && (
-        (isAdmin() && request.resource.data.keys().hasOnly(['teacher', 'name', 'form', 'createdAt', 'live', 'liveAt', 'q', 'page', 'meet'])
+        (isAdmin() && request.resource.data.keys().hasOnly(['teacher', 'name', 'form', 'createdAt', 'live', 'liveAt', 'q', 'page', 'meet', 'next', 'dur', 'note'])
           && request.resource.data.name is string && request.resource.data.name.size() <= 60)
         || (resource.data.teacher == request.auth.uid
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['live', 'liveAt', 'q', 'page', 'meet'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['live', 'liveAt', 'q', 'page', 'meet', 'next', 'dur', 'note'])
           && (!('q' in request.resource.data) || (request.resource.data.q is string && request.resource.data.q.size() <= 3000))))
-        && (!('meet' in request.resource.data) || (request.resource.data.meet is string && request.resource.data.meet.matches('^(https://meet[.]google[.]com/[a-z0-9-]{3,40})?$')));
+        && (!('meet' in request.resource.data) || (request.resource.data.meet is string && request.resource.data.meet.matches('^(https://meet[.]google[.]com/[a-z0-9-]{3,40})?$')))
+        && (!('next' in request.resource.data) || request.resource.data.next is int)
+        && (!('dur' in request.resource.data) || (request.resource.data.dur is int && request.resource.data.dur <= 600))
+        && (!('note' in request.resource.data) || (request.resource.data.note is string && request.resource.data.note.size() <= 200));
       allow delete: if isAdmin();
       match /members/{uid} {
         allow read: if signedIn() && (request.auth.uid == uid || isAdmin() || clsTeacher(code));

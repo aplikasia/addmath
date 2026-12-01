@@ -210,6 +210,7 @@
     let h = `<div class="top" style="padding-top:20px"><div style="flex:1"><div class="mut" style="font-size:13px">${greet},</div><h1 style="font-size:22px">${esc(P.name || 'Pelajar')}</h1><div class="mut sm" style="font-weight:600">${P.teacher ? 'Akaun guru' : P.form === 4 ? 'Tingkatan 4' : 'Tingkatan 5 · calon SPM'}</div></div><span class="streak">${IC.fire}${streakN()} hari</span></div>
     <div class="wrap">
       ${MYCLS && MYCLS.live ? `<a class="ch" href="#/papan/${esc(MYCLS.id)}" style="background:var(--ok2);border:1.5px solid var(--ok)"><span class="num" style="background:var(--ok);color:#fff">●</span><span class="nm"><b>Kelas maya sedang berlangsung</b><span class="sm" style="color:var(--ok)">${esc(MYCLS.name || '')} · tekan untuk lihat papan</span></span>${IC.go}</a>${MYCLS.meet ? `<a class="btn g" href="${esc(MYCLS.meet)}" target="_blank" rel="noopener">Sertai video (Google Meet)</a>` : ''}` : ''}
+      ${MYCLS && !MYCLS.live && MYCLS.next && MYCLS.next + (MYCLS.dur || 60) * 60000 > Date.now() ? schedCard(MYCLS, MYCLS.id, false) : ''}
       ${P.teacher ? `<a class="ch" href="#/guru" style="background:var(--pri2);border:1.5px solid var(--pri)"><span class="num" style="background:var(--pri);color:#fff">${IC.user}</span><span class="nm"><b>Papan pemuka guru</b><span class="mut sm">Kelas, kod kelas dan kemajuan murid</span></span>${IC.go}</a>` : ''}
       <div class="hero"><span class="k">LATIHAN HARI INI</span><b>10 soalan · kira-kira 15 minit</b>
         <div class="row" style="flex-wrap:wrap;gap:8px"><span class="chip">${d.rev.length ? '6 soalan bab semasa' : 'bab yang sudah diajar'}</span>${d.rev.length ? '<span class="chip">4 soalan ulang kaji T4</span>' : ''}</div>
@@ -396,7 +397,7 @@
       const need = m.slice().sort((a, b) => tot(a) - tot(b)).slice(0, 5);
       return `${top('Kelas · kod ' + esc(GU.open.id), esc(GU.open.name), '#/guru')}
       <div class="wrap"><div class="card"><span class="mut">Tingkatan ${GU.open.form || '?'} · kod <b style="font-size:16px;color:var(--ink);letter-spacing:.1em">${esc(GU.open.id)}</b>. Murid dimasukkan ke kelas ini oleh admin.</span></div>
-        <a class="btn ${GU.open.live ? 'g' : ''}" href="#/papan/${esc(GU.open.id)}">${GU.open.live ? 'Sambung kelas maya (sedang berlangsung)' : 'Mula kelas maya'}</a>
+        <a class="btn ${GU.open.live ? 'g' : ''}" href="#/papan/${esc(GU.open.id)}">${GU.open.live ? 'Masuk kelas maya (sedang berlangsung)' : 'Buka kelas maya'}</a>${GU.open.next && GU.open.next > Date.now() ? `<span class="mut sm">Kelas seterusnya: <b>${esc(fmtWhen(GU.open.next))}</b>${GU.open.note ? ' · ' + esc(GU.open.note) : ''}</span>` : ''}
         <div class="grid2"><div class="card" style="gap:2px"><b style="font-size:20px">${m.length}</b><span class="mut sm">murid</span></div><div class="card" style="gap:2px"><b style="font-size:20px">${m.length ? Math.round(m.reduce((a, x) => a + tot(x), 0) / m.length) : 0}%</b><span class="mut sm">purata penguasaan</span></div></div>
         ${keys.length ? `<div class="card"><div class="row sp"><h2>Peta haba bab</h2><span class="mut sm">purata penguasaan</span></div>${keys.map((k) => `<div class="heat"><span style="width:40px;font-weight:700;color:var(--mut)">T${k.replace('-', '·')}</span><span style="flex:1;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(chByKey[k] ? chByKey[k].name : k)}</span><span class="c" style="${col(avg(k))}">${Math.round(avg(k))}%</span></div>`).join('')}</div>` : ''}
         <div class="card"><h2>Perlu perhatian</h2>${need.length ? need.map((x) => `<div class="row"><span class="num" style="width:34px;height:34px;border-radius:99px;background:var(--pri2);color:var(--pri);font-weight:800;font-size:13px;display:flex;align-items:center;justify-content:center">${esc((x.name || '?').slice(0, 2).toUpperCase())}</span><span style="flex:1"><b style="font-size:13px">${esc(x.name)}</b> <span class="mut sm">T${x.form} · ${Math.round(tot(x))}%</span><br><span class="mut sm">${(x.weak || []).length ? 'Lemah: ' + esc(x.weak.slice(0, 2).join(', ')) : 'Belum cukup data'}</span></span></div>`).join('') : '<span class="mut">Belum ada murid menyertai kelas ini.</span>'}</div>
@@ -496,6 +497,24 @@
 
   /* ---------------- Kelas maya: papan putih masa nyata ---------------- */
   const BW = 1000, BH = 750;
+  const APPURL = 'https://aplikasia.github.io/addmath/';
+  const fmtWhen = (ms) => new Date(ms).toLocaleString('ms-MY', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+  const untilTxt = (ms) => { const m = Math.round((ms - Date.now()) / 60000); if (m <= 0) return 'sekarang'; if (m < 60) return 'dalam ' + m + ' minit'; const h = Math.floor(m / 60); if (h < 24) return 'dalam ' + h + ' jam ' + (m % 60 ? (m % 60) + ' minit' : ''); return 'dalam ' + Math.round(h / 24) + ' hari'; };
+  const gcalUTC = (ms) => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  function calLink(c, code) {
+    const st = c.next, en = c.next + (c.dur || 60) * 60000;
+    const det = 'Kelas maya AddMath' + (c.note ? '\nTopik: ' + c.note : '') + (c.meet ? '\nVideo: ' + c.meet : '') + '\nPapan kelas: ' + APPURL + '#/papan/' + code;
+    return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent('Kelas ' + (c.name || 'AddMath')) + '&dates=' + gcalUTC(st) + '/' + gcalUTC(en) + '&details=' + encodeURIComponent(det) + (c.meet ? '&location=' + encodeURIComponent(c.meet) : '');
+  }
+  function inviteText(c, code) {
+    return 'Jemputan kelas maya AddMath\nKelas: ' + (c.name || '') + (c.note ? '\nTopik: ' + c.note : '') + (c.next ? '\nMasa: ' + fmtWhen(c.next) + ' (' + (c.dur || 60) + ' minit)' : '') + (c.meet ? '\nVideo (Google Meet): ' + c.meet : '') + '\nPapan kelas: ' + APPURL + '#/papan/' + code + '\n\nBuka app AddMath dan log masuk sebelum kelas bermula.';
+  }
+  function schedCard(c, code, T) {
+    if (!c.next) return T ? '' : '';
+    const past = c.next + (c.dur || 60) * 60000 < Date.now();
+    if (past) return '';
+    return `<div class="card" style="gap:6px;border-color:#8FA0EC"><span class="k mut" style="font-size:12px;font-weight:700;letter-spacing:.06em">KELAS SETERUSNYA</span><b style="font-size:15px">${esc(fmtWhen(c.next))}</b><span class="mut sm">${esc(untilTxt(c.next))} · ${c.dur || 60} minit${c.note ? ' · ' + esc(c.note) : ''}</span>${T ? '' : `<a class="btn o" href="${esc(calLink(c, code))}" target="_blank" rel="noopener">Tambah ke kalendar (peringatan)</a>`}</div>`;
+  }
   const PENS = [['#101828', 'Hitam'], ['#2F48C4', 'Biru'], ['#D92D20', 'Merah'], ['#0B6B43', 'Hijau']];
   let BD = null, MYCLS = null, myClsUnsub = null;
   const htmlText = (h) => String(h).replace(/<span class="fr"><span>(.*?)<\/span><span>(.*?)<\/span><\/span>/g, '($1)/($2)').replace(/<sup>(.*?)<\/sup>/g, '^$1').replace(/<sub>(.*?)<\/sub>/g, '_$1').replace(/<br>/g, '\n').replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
@@ -530,8 +549,7 @@
       const prev = BD.cls; BD.cls = snap.data(); BD.page = BD.cls.page || 1;
       const teach = BD.cls.teacher === U.uid;
       if (!prev) presenceStart();
-      if (!prev && teach && !BD.cls.live) ref.update({ live: true, liveAt: firebase.firestore.FieldValue.serverTimestamp(), page: BD.page }).catch(() => {});
-      if (!prev || prev.page !== BD.cls.page || prev.q !== BD.cls.q || prev.live !== BD.cls.live || prev.name !== BD.cls.name || prev.meet !== BD.cls.meet) render(); else drawBoard();
+      if (!prev || prev.page !== BD.cls.page || prev.q !== BD.cls.q || prev.live !== BD.cls.live || prev.name !== BD.cls.name || prev.meet !== BD.cls.meet || prev.next !== BD.cls.next || prev.note !== BD.cls.note || prev.dur !== BD.cls.dur) render(); else drawBoard();
     }, () => { if (BD) { BD.err = 'Anda tidak mempunyai akses ke papan kelas ini.'; render(); } });
     BD.unsubS = ref.collection('strokes').onSnapshot((qs) => {
       if (!BD || BD.code !== code) return;
@@ -553,11 +571,19 @@
     let h = `${top('Kelas maya · ' + esc(code), esc(c.name || 'Kelas'), back)}
     <div class="wrap" style="gap:10px">
       <div class="row sp">${live}<span class="row" style="gap:6px">${T ? `<button class="btn o" style="width:auto;padding:6px 10px;font-size:13px" data-act="bdPage" data-v="-1" ${BD.page > 1 ? '' : 'disabled'} aria-label="Halaman sebelum">‹</button>` : ''}<b style="font-size:13px">Halaman ${BD.page}${T ? ' / ' + pages : ''}</b>${T ? `<button class="btn o" style="width:auto;padding:6px 10px;font-size:13px" data-act="bdPage" data-v="1" aria-label="Halaman seterusnya">›</button>` : ''}</span></div>
-      ${!T && !c.live ? '<div class="tip" style="padding:10px 12px"><span style="font-size:13px">Guru belum memulakan kelas maya. Papan akan dikemas kini secara langsung apabila guru mula menulis.</span></div>' : ''}
+      ${T || (ADMIN && c.live) ? (c.live ? `<button class="btn" style="background:#B42318" data-act="bdEnd">Tamat kelas maya</button>` : T ? `<button class="btn g" data-act="bdStart">Mula kelas maya</button>` : '') : ''}
+      ${!T && !c.live ? '<div class="tip" style="padding:10px 12px"><span style="font-size:13px">Kelas maya belum bermula. Halaman ini akan dikemas kini secara langsung apabila guru memulakan kelas.</span></div>' : ''}
+      ${schedCard(c, code, T)}
+      ${T ? `<div class="card" style="gap:8px"><button class="row sp" data-act="bdSet" aria-expanded="${!!BD.setOpen}" style="border:0;background:none;padding:0;width:100%;text-align:left"><h2>Tetapan kelas</h2><span class="lnk" style="padding:0">${BD.setOpen ? 'Tutup' : 'Buka'}</span></button>
+        ${BD.setOpen ? `<label class="f">Tarikh dan masa kelas seterusnya<input class="inp" type="datetime-local" id="bdNext" value="${c.next ? new Date(c.next - new Date(c.next).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : ''}"></label>
+          <label class="f">Tempoh<select class="inp" id="bdDur">${[30, 45, 60, 90, 120].map((m) => `<option value="${m}" ${(c.dur || 60) === m ? 'selected' : ''}>${m} minit</option>`).join('')}</select></label>
+          <label class="f">Topik<input class="inp" id="bdNote" maxlength="120" placeholder="Contoh: Bab 2 Fungsi Kuadratik" value="${esc(c.note || '')}"></label>
+          <label class="f">Pautan Google Meet<input class="inp" id="bdMeet" inputmode="url" placeholder="https://meet.google.com/abc-defg-hij" value="${esc(c.meet || '')}"></label>
+          <a class="lnk" style="text-align:left;padding:0" href="https://meet.google.com/new" target="_blank" rel="noopener">Cipta mesyuarat Google Meet baharu, kemudian salin pautannya ke atas</a>
+          <button class="btn" data-act="bdSaveSet">Simpan tetapan</button>` : '<span class="mut sm">Pautan Meet, jadual dan topik kelas.</span>'}
+        <button class="btn o" data-act="bdInvite">Jemput murid (WhatsApp / kongsi)</button></div>` : ''}
       ${c.q ? `<div class="card" style="gap:6px;border-color:#8FA0EC"><div class="row sp"><b style="font-size:13px;color:var(--pri)">Soalan</b>${T ? '<button class="lnk" data-act="bdQClear" style="padding:0">Buang</button>' : ''}</div><div class="q" style="white-space:pre-line;font-size:15px">${esc(c.q)}</div></div>` : ''}
-      ${T ? `<div class="card" style="gap:8px"><div class="row sp"><h2>Video (Google Meet)</h2>${c.meet ? '<button class="lnk" data-act="bdMeetEdit" style="padding:0">Tukar pautan</button>' : ''}</div>
-        ${c.meet && !BD.meetEdit ? `<a class="btn g" href="${esc(c.meet)}" target="_blank" rel="noopener">Buka Google Meet</a><span class="mut sm">Murid nampak butang Sertai video. Selepas membuka Meet, kembali ke app untuk menulis di papan.</span>` : `<span class="mut sm">Tekan Cipta mesyuarat, salin pautan Meet, kemudian tampal di bawah.</span><a class="btn o" href="https://meet.google.com/new" target="_blank" rel="noopener">Cipta mesyuarat Google Meet</a><div class="row"><input class="inp" id="bdMeet" inputmode="url" placeholder="https://meet.google.com/abc-defg-hij" value="${esc(c.meet || '')}" style="flex:1;min-width:0"><button class="btn" style="width:auto" data-act="bdMeetSave">Simpan</button></div>`}</div>`
-        : c.meet ? `<a class="btn g" href="${esc(c.meet)}" target="_blank" rel="noopener">${c.live ? 'Sertai video (Google Meet)' : 'Buka Google Meet kelas'}</a>` : ''}
+      ${c.meet ? `<a class="btn g" href="${esc(c.meet)}" target="_blank" rel="noopener">${T ? 'Buka Google Meet' : c.live ? 'Sertai video (Google Meet)' : 'Buka Google Meet kelas'}</a>` : ''}
       <div id="bdWrap" style="position:relative;background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden;touch-action:${T ? 'none' : 'auto'}"><canvas id="bd" style="display:block;width:100%;cursor:${T ? 'crosshair' : 'default'}" aria-label="Papan putih kelas"></canvas></div>`;
     if (T) {
       h += `<div class="row" style="flex-wrap:wrap;gap:8px">${PENS.map(([col, nm]) => `<button data-act="bdPen" data-v="${col}" aria-label="Pen ${nm}" aria-pressed="${!BD.erase && BD.color === col}" style="width:38px;height:38px;border-radius:99px;background:${col};border:${!BD.erase && BD.color === col ? '3px solid #FFB020' : '2px solid #fff'};box-shadow:0 0 0 1px var(--line)"></button>`).join('')}
@@ -567,8 +593,7 @@
         <button class="btn o" style="border-color:#B42318;color:#B42318" data-act="bdClear">Kosongkan papan halaman ${BD.page}</button>
         ${pages > 1 ? '<button class="lnk" style="color:#B42318;align-self:center" data-act="bdClearAll">Kosongkan semua halaman</button>' : ''}`;
       if (BD.picker) h += `<div class="card" style="gap:8px"><h2>Papar soalan pada papan</h2><select class="inp" id="bdCh">${CH.map((x) => `<option value="${CHK(x)}">T${x.form} Bab ${x.n} · ${esc(x.name)}</option>`).join('')}</select><button class="btn" data-act="bdQ">Papar soalan rawak</button></div>`;
-      h += c.live ? `<button class="btn" style="background:#B42318" data-act="bdEnd">Tamat kelas maya</button>` : `<button class="btn g" data-act="bdStart">Mula semula kelas maya</button>`;
-    } else if (ADMIN) h += c.live ? `<button class="btn" style="background:#B42318" data-act="bdEnd">Tamatkan kelas maya</button>` : '';
+    }
     if (!T) h += `<span class="mut sm center">${ADMIN && !T ? 'Mod pantau admin: anda melihat papan tanpa mengganggu kelas.' : 'Anda sedang melihat papan guru secara langsung.'}</span>`;
     if (canWatch()) h += '<div class="card" id="bdPres" style="gap:8px"><span class="mut sm">Memuat senarai hadir…</span></div>';
     return h + '</div>' + (T ? '' : nav(''));
@@ -618,7 +643,7 @@
     if (myClsUnsub) { myClsUnsub(); myClsUnsub = null; } MYCLS = null;
     if (LOCAL || !FB || !P || !P.classCode) return;
     const code = P.classCode;
-    myClsUnsub = FB.db.collection('am_classes').doc(code).onSnapshot((s) => { const was = MYCLS ? (MYCLS.live ? 1 : 0) + '|' + (MYCLS.meet || '') + '|' + MYCLS.name : ''; MYCLS = s.exists ? Object.assign({ id: code }, s.data()) : null; const now = MYCLS ? (MYCLS.live ? 1 : 0) + '|' + (MYCLS.meet || '') + '|' + MYCLS.name : ''; if (now !== was && (route().r === '' || route().r === 'akaun')) render(); }, () => {});
+    myClsUnsub = FB.db.collection('am_classes').doc(code).onSnapshot((s) => { const sig = (m) => (m ? [m.live ? 1 : 0, m.meet || '', m.name, m.next || 0, m.note || '', m.dur || 0].join('|') : ''); const was = sig(MYCLS); MYCLS = s.exists ? Object.assign({ id: code }, s.data()) : null; const now = sig(MYCLS); if (now !== was && (route().r === '' || route().r === 'akaun')) render(); }, () => {});
   }
 
   V.notfound = () => `${top('', 'Halaman tidak dijumpai', '#/')}<div class="wrap"><a class="btn" href="#/">Ke laman utama</a></div>`;
@@ -734,6 +759,19 @@
     bdClearAll: () => { if (!confirm('Kosongkan SEMUA halaman papan?')) return; const col = FB.db.collection('am_classes').doc(BD.code).collection('strokes'); Object.keys(BD.strokes).forEach((k) => { delete BD.strokes[k]; col.doc(k).delete().catch(() => {}); }); drawBoard(); },
     bdClear: () => { if (!confirm('Kosongkan papan halaman ' + BD.page + '?')) return; const col = FB.db.collection('am_classes').doc(BD.code).collection('strokes'); Object.keys(BD.strokes).filter((k) => (BD.strokes[k].p || 1) === BD.page).forEach((k) => { delete BD.strokes[k]; col.doc(k).delete().catch(() => {}); }); drawBoard(); },
     bdPage: (d) => { const np = Math.max(1, BD.page + +d.v); FB.db.collection('am_classes').doc(BD.code).update({ page: np }).catch(() => toast('Tidak dapat menukar halaman.')); BD.page = np; render(); },
+    bdSet: () => { BD.setOpen = !BD.setOpen; render(); },
+    bdSaveSet: () => {
+      let v = (document.getElementById('bdMeet').value || '').trim().toLowerCase().replace(/\?.*$/, '').replace(/\/$/, '');
+      if (v && !/^https:\/\/meet\.google\.com\/[a-z0-9-]{3,40}$/.test(v)) { if (/^[a-z]{3}-[a-z]{4}-[a-z]{3}$/.test(v)) v = 'https://meet.google.com/' + v; else { toast('Pautan Meet mesti bermula https://meet.google.com/'); return; } }
+      const nv = document.getElementById('bdNext').value, next = nv ? new Date(nv).getTime() : 0;
+      const upd = { meet: v, next: Math.round(next), dur: +document.getElementById('bdDur').value, note: (document.getElementById('bdNote').value || '').trim().slice(0, 120) };
+      FB.db.collection('am_classes').doc(BD.code).update(upd).then(() => { BD.setOpen = false; GU.classes = null; toast('Tetapan kelas disimpan'); render(); }).catch(() => toast('Tetapan tidak dapat disimpan. Semak peraturan Firestore.'));
+    },
+    bdInvite: () => {
+      const t = inviteText(BD.cls, BD.code);
+      if (navigator.share) navigator.share({ title: 'Jemputan kelas maya', text: t }).catch(() => {});
+      else window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank', 'noopener');
+    },
     bdMeetEdit: () => { BD.meetEdit = true; render(); },
     bdMeetSave: () => {
       let v = (document.getElementById('bdMeet').value || '').trim().toLowerCase().replace(/\?.*$/, '').replace(/\/$/, '');
@@ -743,8 +781,8 @@
     bdPick: () => { BD.picker = !BD.picker; render(); },
     bdQ: () => { const c = chByKey[document.getElementById('bdCh').value]; const g = AM.R.pick(c.gens); const q = htmlText(g.gen().q).slice(0, 2900); BD.picker = false; FB.db.collection('am_classes').doc(BD.code).update({ q }).catch(() => toast('Soalan tidak dapat dipapar.')); },
     bdQClear: () => { FB.db.collection('am_classes').doc(BD.code).update({ q: '' }).catch(() => {}); },
-    bdEnd: () => { if (!confirm('Tamatkan kelas maya? Tulisan di papan akan kekal.')) return; const code = BD.code, teach = isTeach(); FB.db.collection('am_classes').doc(code).update({ live: false }).then(() => { GU.classes = null; const ac = AD.classes && AD.classes.find((x) => x.id === code); if (ac) ac.live = false; location.hash = teach ? '#/guru/' + code : '#/admin'; }).catch(() => toast('Gagal menamatkan kelas.')); },
-    bdStart: () => { FB.db.collection('am_classes').doc(BD.code).update({ live: true, liveAt: firebase.firestore.FieldValue.serverTimestamp() }).catch(() => {}); },
+    bdEnd: () => { if (!confirm('Tamatkan kelas maya? Anda kekal di halaman kelas dan tulisan di papan akan kekal.')) return; const code = BD.code; FB.db.collection('am_classes').doc(code).update({ live: false }).then(() => { GU.classes = null; const ac = AD.classes && AD.classes.find((x) => x.id === code); if (ac) ac.live = false; toast('Kelas maya ditamatkan'); }).catch(() => toast('Gagal menamatkan kelas.')); },
+    bdStart: () => { FB.db.collection('am_classes').doc(BD.code).update({ live: true, liveAt: firebase.firestore.FieldValue.serverTimestamp() }).then(() => { GU.classes = null; toast('Kelas maya bermula. Murid boleh sertai sekarang.'); }).catch(() => toast('Kelas tidak dapat dimulakan.')); },
     adSaveUser: (d) => {
       const u = AD.users.find((x) => x.id === d.v); if (!u) return;
       assignUser(u, document.getElementById('uClass').value, +document.getElementById('uForm').value).then(() => { toast('Tingkatan dan kelas disimpan'); render(); }).catch(() => toast('Gagal disimpan. Semak peraturan Firestore.'));

@@ -42,7 +42,8 @@
     const go = () => {
       const d = Object.assign({}, P, { updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
       if (!P._created) { d.createdAt = firebase.firestore.FieldValue.serverTimestamp(); }
-      delete d._created; delete d.teacher;
+      delete d.teacher; if (P._created) { delete d.form; delete d.classCode; }
+      delete d._created;
       FB.db.collection('am_users').doc(U.uid).set(d, { merge: true }).then(() => { if (!P._created) { P._created = true; ls.set(pkey(), P); } }).catch(() => {});
       pushMember();
     };
@@ -183,10 +184,10 @@
     <div class="wrap" style="gap:16px">
       ${edit ? '' : '<p class="mut" style="margin:0;font-size:14px">Beritahu kami sedikit tentang diri anda supaya latihan ikut silibus tingkatan anda.</p>'}
       <label class="f">${f.teacher ? 'Nama (dipaparkan kepada murid)' : 'Nama panggilan'}<input class="inp" id="dfName" maxlength="40" placeholder="${f.teacher ? 'Contoh: Cikgu Aminah' : 'Contoh: Aqil Zakwan'}" value="${esc(f.name)}"></label>
-      <div style="display:flex;flex-direction:column;gap:8px"><span style="font-size:13px;font-weight:700">${f.teacher ? 'Tingkatan yang diajar (paparan utama)' : 'Tingkatan'}</span>
+      ${edit && !ADMIN ? `<div class="card" style="gap:4px"><span style="font-size:13px;font-weight:700">Tingkatan</span><b>Tingkatan ${P.form}</b><span class="mut sm">Tingkatan dan kelas ditetapkan oleh admin.</span></div>` : `<div style="display:flex;flex-direction:column;gap:8px"><span style="font-size:13px;font-weight:700">${f.teacher ? 'Tingkatan paparan utama' : 'Tingkatan'}</span>${edit ? '' : '<span class="mut sm">Pilih dengan teliti. Selepas mendaftar, hanya admin boleh menukar tingkatan.</span>'}
         ${[[4, 'Tingkatan 4', '10 bab, dari Fungsi hingga Nombor Indeks'], [5, 'Tingkatan 5 (SPM)', '8 bab Tingkatan 5, ulang kaji Tingkatan 4 dan kertas Trial SPM']].map(([v, t, s]) => `<button class="pick ${f.form === v ? 'on' : ''}" data-act="dfForm" data-v="${v}" aria-pressed="${f.form === v}"><span class="ic">T${v}</span><span><b style="font-size:15px">${t}</b><br><span class="mut sm">${s}</span></span></button>`).join('')}
-      </div>
-      ${f.teacher ? '<div class="tip" style="padding:10px 12px"><span style="font-size:13px">Akaun guru boleh mencipta kelas, berkongsi kod kelas dengan murid, dan melihat kemajuan setiap murid. Guru juga boleh mencuba semua latihan.</span></div>' : ''}
+      </div>`}
+      ${f.teacher ? '<div class="tip" style="padding:10px 12px"><span style="font-size:13px">Akaun guru: kelas yang anda ajar ditetapkan oleh admin. Anda boleh mengajar lebih daripada satu kelas, termasuk Tingkatan 4 dan 5.</span></div>' : ''}
       <div style="display:${f.teacher ? 'none' : 'flex'};flex-direction:column;gap:8px"><span style="font-size:13px;font-weight:700">Tanda bab Tingkatan ${f.form} yang sudah diajar di sekolah</span>
         <div class="chips">${list.map((c) => `<button data-act="dfCh" data-v="${c.n}" class="${T.indexOf(c.n) >= 0 ? 'on' : ''}" aria-pressed="${T.indexOf(c.n) >= 0}" aria-label="Bab ${c.n} ${esc(c.name)}">${c.n}</button>`).join('')}</div>
         <span class="mut sm">${T.length ? 'Sudah diajar: ' + T.slice().sort((a, b) => a - b).map((n) => 'Bab ' + n).join(', ') + '. ' : 'Belum ada bab ditanda. '}Bab lain boleh dibaca awal, tetapi tidak masuk latihan harian dan Trial.</span>
@@ -370,7 +371,7 @@
   V.akaun = () => `${top('Akaun', esc(P.name || 'Pelajar'), '')}
     <div class="wrap">
       <div class="card"><div class="row sp"><span><b>${P.teacher ? 'Guru' : 'Murid'} · ${P.form === 4 ? 'Tingkatan 4' : 'Tingkatan 5'}</b><br><span class="mut sm">${LOCAL ? 'Tanpa akaun · disimpan dalam peranti ini' : esc(U.email || '')}</span></span><a class="btn o" style="width:auto;padding:8px 12px;font-size:13px" href="#/daftar/ubah">Ubah</a></div></div>
-      ${P.teacher ? '' : `<div class="card"><h2>Kelas</h2>`}${P.teacher ? '' : LOCAL ? '<span class="mut">Log masuk dengan Google untuk menyertai kelas guru.</span>' : P.classCode ? `<span class="mut">Anda dalam kelas <b>${esc(P.classCode)}</b>. Guru anda boleh melihat ringkasan kemajuan anda.</span><a class="btn" href="#/papan/${esc(P.classCode)}">Buka papan kelas maya</a><button class="btn o" data-act="leaveClass">Keluar kelas</button>` : `<span class="mut">Masukkan kod kelas daripada guru anda.</span><div class="row"><input class="inp" id="clsCode" maxlength="6" placeholder="Contoh: K7Q2MX" style="text-transform:uppercase"><button class="btn" style="width:auto" data-act="joinClass">Sertai</button></div>`}${P.teacher ? '' : '</div>'}
+      ${P.teacher ? '' : `<div class="card"><h2>Kelas</h2>${LOCAL ? '<span class="mut">Log masuk dengan Google untuk dimasukkan ke dalam kelas.</span>' : P.classCode ? `<span class="mut">Anda dalam kelas <b>${esc(MYCLS ? MYCLS.name + ' (' + P.classCode + ')' : P.classCode)}</b>. Guru anda boleh melihat ringkasan kemajuan anda.</span><a class="btn" href="#/papan/${esc(P.classCode)}">Buka papan kelas maya</a>` : '<span class="mut">Anda belum dimasukkan ke dalam mana-mana kelas. Admin akan menetapkan kelas anda; hantar ID pengguna (di bawah) kepada admin jika perlu.</span>'}</div>`}
       ${ADMIN ? '<div class="card" style="border:2px solid var(--pri)"><h2>Admin</h2><span class="mut">Statistik pengguna, senarai murid dan semua kelas.</span><a class="btn" href="#/admin">Panel admin</a></div>' : ''}
       ${LOCAL ? '' : P.teacher ? `<div class="card"><h2>Guru</h2><span class="mut">Cipta kelas dan lihat kemajuan murid anda.</span><a class="btn" href="#/guru">Papan pemuka guru</a></div>` : `<div class="card"><h2>Anda seorang guru?</h2><span class="mut">Akaun guru diberi oleh admin. Hantar ID pengguna anda (di bawah) kepada admin untuk dijadikan akaun guru.</span></div>`}
       ${LOCAL ? '<button class="btn" data-act="google">Log masuk dengan Google</button>' : '<button class="btn o" data-act="logout">Log keluar</button>'}
@@ -394,7 +395,7 @@
       const col = (p) => p >= 70 ? 'background:var(--ok);color:#fff' : p >= 45 ? 'background:#DCE2FA;color:var(--pri3)' : 'background:var(--bad2);color:var(--bad)';
       const need = m.slice().sort((a, b) => tot(a) - tot(b)).slice(0, 5);
       return `${top('Kelas · kod ' + esc(GU.open.id), esc(GU.open.name), '#/guru')}
-      <div class="wrap"><div class="card"><span class="mut">Kongsi kod <b style="font-size:18px;color:var(--ink);letter-spacing:.1em">${esc(GU.open.id)}</b> kepada murid. Mereka masukkan kod ini di Akaun → Kelas.</span></div>
+      <div class="wrap"><div class="card"><span class="mut">Tingkatan ${GU.open.form || '?'} · kod <b style="font-size:16px;color:var(--ink);letter-spacing:.1em">${esc(GU.open.id)}</b>. Murid dimasukkan ke kelas ini oleh admin.</span></div>
         <a class="btn ${GU.open.live ? 'g' : ''}" href="#/papan/${esc(GU.open.id)}">${GU.open.live ? 'Sambung kelas maya (sedang berlangsung)' : 'Mula kelas maya'}</a>
         <div class="grid2"><div class="card" style="gap:2px"><b style="font-size:20px">${m.length}</b><span class="mut sm">murid</span></div><div class="card" style="gap:2px"><b style="font-size:20px">${m.length ? Math.round(m.reduce((a, x) => a + tot(x), 0) / m.length) : 0}%</b><span class="mut sm">purata penguasaan</span></div></div>
         ${keys.length ? `<div class="card"><div class="row sp"><h2>Peta haba bab</h2><span class="mut sm">purata penguasaan</span></div>${keys.map((k) => `<div class="heat"><span style="width:40px;font-weight:700;color:var(--mut)">T${k.replace('-', '·')}</span><span style="flex:1;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(chByKey[k] ? chByKey[k].name : k)}</span><span class="c" style="${col(avg(k))}">${Math.round(avg(k))}%</span></div>`).join('')}</div>` : ''}
@@ -403,7 +404,7 @@
     }
     return `${top('Guru', 'Papan pemuka guru', '#/akaun')}
     <div class="wrap"><span class="mut">Kelas dicipta dan ditetapkan oleh admin. Hubungi admin jika anda perlukan kelas baharu.</span>
-      <div class="h2">${ADMIN ? 'Semua kelas' : 'Kelas saya'}</div>${GU.classes.length ? GU.classes.map((c) => `<a class="ch" href="#/guru/${esc(c.id)}"><span class="num">${esc(c.id.slice(0, 2))}</span><span class="nm"><b>${esc(c.name)}</b><span class="mut sm">Kod ${esc(c.id)}${c.live ? ' · <b style="color:var(--ok)">kelas maya berlangsung</b>' : ''}</span></span>${IC.go}</a>`).join('') : '<span class="mut">Belum ada kelas ditetapkan kepada anda.</span>'}</div>` + nav('akaun');
+      <div class="h2">${ADMIN ? 'Semua kelas' : 'Kelas saya'}</div>${GU.classes.length ? GU.classes.map((c) => `<a class="ch" href="#/guru/${esc(c.id)}"><span class="num">${esc(c.id.slice(0, 2))}</span><span class="nm"><b>${esc(c.name)}</b><span class="mut sm">Tingkatan ${c.form || '?'} · Kod ${esc(c.id)}${c.live ? ' · <b style="color:var(--ok)">kelas maya berlangsung</b>' : ''}</span></span>${IC.go}</a>`).join('') : '<span class="mut">Belum ada kelas ditetapkan kepada anda.</span>'}</div>` + nav('akaun');
   };
   function loadClasses() {
     (ADMIN ? FB.db.collection('am_classes') : FB.db.collection('am_classes').where('teacher', '==', U.uid)).get().then((s) => { GU.classes = s.docs.map((d) => Object.assign({ id: d.id }, d.data())); render(); }).catch(() => { GU.classes = []; toast('Kelas tidak dapat dimuat. Semak sambungan.'); render(); });
@@ -437,9 +438,13 @@
       const u = AD.users.find((x) => x.id === uid); if (!u) return V.notfound();
       const st = uStat(u);
       return `${top('Admin · murid', esc(u.name || '(tiada nama)'), '#/admin')}
-      <div class="wrap"><div class="grid3">${[['Tingkatan', u.form || '-'], ['Penguasaan', Math.round(st.pct) + '%'], ['Soalan', st.ans]].map(([k, v]) => `<div class="card" style="padding:10px;gap:2px"><span class="mut sm" style="font-weight:700">${k}</span><b style="font-size:16px">${v}</b></div>`).join('')}</div>
+      <div class="wrap"><div class="grid3">${[[u.teacher ? 'Peranan' : 'Tingkatan', u.teacher ? 'Guru' : (u.form || '-')], ['Penguasaan', Math.round(st.pct) + '%'], ['Soalan', st.ans]].map(([k, v]) => `<div class="card" style="padding:10px;gap:2px"><span class="mut sm" style="font-weight:700">${k}</span><b style="font-size:16px">${v}</b></div>`).join('')}</div>
         <div class="card" style="gap:6px"><span class="mut sm">Aktif terakhir: <b>${fmtD(tsMs(u.updatedAt))}</b> · Daftar: <b>${fmtD(tsMs(u.createdAt))}</b></span><span class="mut sm">Kelas: <b>${esc(u.classCode || '-')}</b> · Bab diajar T4: ${esc(arr(u.taught && u.taught['4']).join(', ') || '-')} · T5: ${esc(arr(u.taught && u.taught['5']).join(', ') || '-')}</span></div>
-        <div class="card" style="gap:8px"><span><b>${u.teacher ? 'Akaun guru' : 'Akaun murid'}</b><br><span class="mut sm">${u.teacher ? 'Boleh mencipta kelas dan melihat kemajuan murid.' : 'Jadikan guru untuk membenarkan cipta kelas.'}</span></span><button class="btn ${u.teacher ? 'o' : ''}" data-act="adTeacher" data-v="${esc(u.id)}">${u.teacher ? 'Buang status guru' : 'Jadikan guru'}</button></div>
+        ${u.teacher ? `<div class="card" style="gap:6px"><h2>Kelas yang diajar</h2>${AD.classes.filter((c) => c.teacher === u.id).map((c) => `<a class="rel" href="#/admin/kelas/${esc(c.id)}"><span class="tag t2">T${c.form || '?'}</span><span style="flex:1"><b style="font-size:13px">${esc(c.name)}</b><br><span class="mut sm">Kod ${esc(c.id)}</span></span>${IC.go}</a>`).join('') || '<span class="mut">Belum ada. Tetapkan guru ini di halaman kelas (Cipta kelas atau edit kelas).</span>'}</div>` : `<div class="card" style="gap:10px"><h2>Tingkatan dan kelas</h2>
+          <label class="f">Tingkatan<select class="inp" id="uForm">${[4, 5].map((v) => `<option value="${v}" ${u.form === v ? 'selected' : ''}>Tingkatan ${v}</option>`).join('')}</select></label>
+          <label class="f">Kelas<select class="inp" id="uClass"><option value="">Tiada kelas</option>${AD.classes.map((c) => `<option value="${esc(c.id)}" ${u.classCode === c.id ? 'selected' : ''}>${esc(c.name)} (T${c.form || '?'} · ${esc(c.id)})</option>`).join('')}</select></label>
+          <button class="btn" data-act="adSaveUser" data-v="${esc(u.id)}">Simpan tingkatan dan kelas</button></div>`}
+        <div class="card" style="gap:8px"><span><b>${u.teacher ? 'Akaun guru' : 'Akaun murid'}</b><br><span class="mut sm">${u.teacher ? 'Boleh mengajar kelas yang ditetapkan oleh admin.' : 'Jadikan guru supaya boleh ditetapkan sebagai guru kelas.'}</span></span><button class="btn ${u.teacher ? 'o' : ''}" data-act="adTeacher" data-v="${esc(u.id)}">${u.teacher ? 'Buang status guru' : 'Jadikan guru'}</button></div>
         <div class="card"><h2>Penguasaan setiap bab</h2>${CH.map((c) => { const k = CHK(c), p = st.per[k]; return p == null ? '' : `<div class="heat"><span style="width:40px;font-weight:700;color:var(--mut)">T${c.form}·${c.n}</span><span style="flex:1;min-width:0;font-weight:600">${esc(c.name)}</span><span class="c" style="${p >= 70 ? 'background:var(--ok);color:#fff' : p >= 45 ? 'background:#DCE2FA;color:var(--pri3)' : 'background:var(--bad2);color:var(--bad)'}">${Math.round(p)}%</span></div>`; }).join('') || '<span class="mut">Belum menjawab soalan.</span>'}</div></div>` + nav('akaun');
     }
     const U0 = AD.users, wk = Date.now() - 7 * 864e5, q = AD.q.toLowerCase();
@@ -449,25 +454,41 @@
     return `${top('Admin', 'Panel admin', '#/akaun')}
     <div class="wrap">
       <div class="grid2">${[['Jumlah pengguna', U0.length], ['Aktif 7 hari', U0.filter((u) => tsMs(u.updatedAt) > wk).length], ['Guru / murid', U0.filter((u) => u.teacher).length + ' / ' + U0.filter((u) => !u.teacher).length], ['Soalan dijawab', totalAns]].map(([k, v]) => `<div class="card" style="gap:2px"><b style="font-size:20px">${v}</b><span class="mut sm">${k}</span></div>`).join('')}</div>
-      <div class="card" style="gap:4px"><div class="row sp"><h2>Kelas (${AD.classes.length})</h2><a class="btn" style="width:auto;padding:8px 12px;font-size:13px" href="#/admin/kelas/baru">+ Cipta kelas</a></div>${AD.classes.length ? AD.classes.map((c) => `<a class="rel" href="#/admin/kelas/${esc(c.id)}"><span class="tag t2">${esc(c.id)}</span><span style="flex:1"><b style="font-size:13px">${esc(c.name)}</b><br><span class="mut sm">Guru: ${esc(c.teacher ? uname(c.teacher) : 'belum ditetapkan')}${c.live ? ' · kelas maya berlangsung' : ''}</span></span>${IC.go}</a>`).join('') : '<span class="mut">Belum ada kelas.</span>'}</div>
+      ${AD.classes.filter((c) => c.live).length ? `<div class="card" style="gap:4px;border:1.5px solid var(--ok)"><h2 style="color:var(--ok)">● Kelas maya sedang berlangsung</h2>${AD.classes.filter((c) => c.live).map((c) => `<a class="rel" href="#/papan/${esc(c.id)}"><span class="tag t4">Pantau</span><span style="flex:1"><b style="font-size:13px">${esc(c.name)}</b><br><span class="mut sm">Guru: ${esc(uname(c.teacher))}</span></span>${IC.go}</a>`).join('')}</div>` : ''}
+      <div class="card" style="gap:4px"><div class="row sp"><h2>Kelas (${AD.classes.length})</h2><a class="btn" style="width:auto;padding:8px 12px;font-size:13px" href="#/admin/kelas/baru">+ Cipta kelas</a></div>${AD.classes.length ? AD.classes.map((c) => `<a class="rel" href="#/admin/kelas/${esc(c.id)}"><span class="tag t2">T${c.form || '?'}</span><span style="flex:1"><b style="font-size:13px">${esc(c.name)}</b><br><span class="mut sm">${esc(c.id)} · Guru: ${esc(c.teacher ? uname(c.teacher) : 'belum ditetapkan')} · ${AD.users.filter((u) => u.classCode === c.id).length} murid${c.live ? ' · kelas maya berlangsung' : ''}</span></span>${IC.go}</a>`).join('') : '<span class="mut">Belum ada kelas.</span>'}</div>
       <div class="row sp"><span class="h2">Pengguna (${list.length})</span><button class="lnk" data-act="adReload">Muat semula</button></div>
       <input class="inp" id="adQ" placeholder="Cari nama" value="${esc(AD.q)}" aria-label="Cari nama pengguna">
       ${list.slice(0, 200).map((u) => { const st = uStat(u); return `<a class="ch" href="#/admin/${esc(u.id)}" style="padding:10px 12px"><span class="num">${esc(String(u.name || '?').slice(0, 2).toUpperCase())}</span><span class="nm"><b>${esc(u.name || '(tiada nama)')}</b><span class="mut sm">${u.teacher ? '<b style="color:var(--pri)">Guru</b> · ' : ''}T${u.form || '-'} · ${st.ans} soalan · aktif ${fmtD(tsMs(u.updatedAt))}</span></span><span class="tag ${st.pct >= 70 ? 'tpC' : st.pct >= 40 ? 'tpB' : 'tpA'}">${Math.round(st.pct)}%</span></a>`; }).join('')}
     </div>` + nav('akaun');
   };
 
+  function assignUser(u, code, form) {
+    const old = u.classCode || '', db = FB.db;
+    const p1 = db.collection('am_users').doc(u.id).update({ classCode: code, form });
+    return p1.then(() => {
+      const jobs = [];
+      if (old && old !== code) jobs.push(db.collection('am_classes').doc(old).collection('members').doc(u.id).delete().catch(() => {}));
+      if (code && old !== code) jobs.push(db.collection('am_classes').doc(code).collection('members').doc(u.id).set({ name: String(u.name || 'Murid').slice(0, 60), form, ch: {}, weak: [], updatedAt: firebase.firestore.FieldValue.serverTimestamp() }));
+      return Promise.all(jobs);
+    }).then(() => { u.classCode = code; u.form = form; if (U && u.id === U.uid) { P.classCode = code; P.form = form; watchMyClass(); } GU.classes = null; });
+  }
   V.adminClass = (id) => {
     const isNew = id === 'baru', c = isNew ? { name: '', teacher: '' } : AD.classes.find((x) => x.id === id);
     if (!c) return V.notfound();
     const teachers = AD.users.filter((u) => u.teacher);
     return `${top('Admin · kelas', isNew ? 'Cipta kelas' : esc(c.name), '#/admin')}
     <div class="wrap">
-      ${isNew ? '' : `<div class="card"><span class="mut">Kod kelas <b style="font-size:18px;color:var(--ink);letter-spacing:.1em">${esc(c.id)}</b>. Murid memasukkan kod ini di Akaun → Kelas.</span></div>`}
+      ${isNew ? '' : `<div class="card"><span class="mut">Kod kelas <b style="font-size:18px;color:var(--ink);letter-spacing:.1em">${esc(c.id)}</b>. Masukkan murid melalui senarai di bawah.</span></div>`}
       <label class="f">Nama kelas<input class="inp" id="kName" maxlength="40" placeholder="Contoh: 5 Sains 1" value="${esc(c.name)}"></label>
+      <label class="f">Tingkatan<select class="inp" id="kForm">${[4, 5].map((v) => `<option value="${v}" ${(c.form || 4) === v ? 'selected' : ''}>Tingkatan ${v}</option>`).join('')}</select></label>
       <label class="f">Guru kelas<select class="inp" id="kTeacher"><option value="">Pilih guru</option>${teachers.map((u) => `<option value="${esc(u.id)}" ${u.id === c.teacher ? 'selected' : ''}>${esc(u.name || u.id)}</option>`).join('')}</select></label>
       ${teachers.length ? '' : '<div class="tip" style="padding:10px 12px"><span style="font-size:13px">Belum ada akaun guru. Buka senarai pengguna, tekan nama guru, kemudian Jadikan guru.</span></div>'}
       <button class="btn" data-act="adSaveClass" data-v="${isNew ? '' : esc(c.id)}">${isNew ? 'Cipta kelas' : 'Simpan perubahan'}</button>
-      ${isNew ? '' : `<a class="btn o" href="#/guru/${esc(c.id)}">Lihat kemajuan murid</a><a class="btn o" href="#/papan/${esc(c.id)}">Buka papan kelas maya</a><button class="btn" style="background:#B42318" data-act="adDelClass" data-v="${esc(c.id)}">Padam kelas</button>`}
+      ${isNew ? '' : (() => { const mem = AD.users.filter((u) => !u.teacher && u.classCode === c.id), others = AD.users.filter((u) => !u.teacher && u.classCode !== c.id);
+        return `<div class="card" style="gap:6px"><h2>Murid dalam kelas (${mem.length})</h2>${mem.map((u) => `<div class="row" style="border-top:1px solid #EEF0F5;padding-top:6px"><span style="flex:1;font-size:13px"><b>${esc(u.name || u.id)}</b> <span class="mut sm">T${u.form || '?'}</span></span><button class="lnk" style="color:var(--bad)" data-act="adRmMember" data-v="${esc(u.id)}">Keluarkan</button></div>`).join('') || '<span class="mut">Belum ada murid.</span>'}
+          <div class="row" style="padding-top:6px"><select class="inp" id="kAdd" style="flex:1;min-width:0"><option value="">Pilih murid untuk dimasukkan</option>${others.map((u) => `<option value="${esc(u.id)}">${esc(u.name || u.id)}${u.classCode ? ' (kini ' + esc(u.classCode) + ')' : ''}</option>`).join('')}</select><button class="btn" style="width:auto" data-act="adAddMember" data-v="${esc(c.id)}">Tambah</button></div>
+          <span class="mut sm">Tingkatan murid akan diselaraskan dengan tingkatan kelas.</span></div>`; })()}
+      ${isNew ? '' : `<a class="btn o" href="#/guru/${esc(c.id)}">Lihat kemajuan murid</a><a class="btn o" href="#/papan/${esc(c.id)}">Pantau kelas maya</a><button class="btn" style="background:#B42318" data-act="adDelClass" data-v="${esc(c.id)}">Padam kelas</button>`}
     </div>` + nav('akaun');
   };
 
@@ -477,7 +498,26 @@
   const PENS = [['#101828', 'Hitam'], ['#2F48C4', 'Biru'], ['#D92D20', 'Merah'], ['#0B6B43', 'Hijau']];
   let BD = null, MYCLS = null, myClsUnsub = null;
   const htmlText = (h) => String(h).replace(/<span class="fr"><span>(.*?)<\/span><span>(.*?)<\/span><\/span>/g, '($1)/($2)').replace(/<sup>(.*?)<\/sup>/g, '^$1').replace(/<sub>(.*?)<\/sub>/g, '_$1').replace(/<br>/g, '\n').replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
-  function boardClose() { if (!BD) return; BD.unsubC && BD.unsubC(); BD.unsubS && BD.unsubS(); BD = null; }
+  function boardClose() {
+    if (!BD) return; BD.unsubC && BD.unsubC(); BD.unsubS && BD.unsubS(); BD.unsubP && BD.unsubP(); clearInterval(BD.hb);
+    if (BD.presOn) FB.db.collection('am_classes').doc(BD.code).collection('presence').doc(U.uid).delete().catch(() => {});
+    BD = null;
+  }
+  function presenceStart() {
+    if (!BD || BD.presOn || !BD.cls) return; BD.presOn = true;
+    const ref = FB.db.collection('am_classes').doc(BD.code).collection('presence').doc(U.uid);
+    const role = BD.cls.teacher === U.uid ? 'guru' : ADMIN && P.classCode !== BD.code ? 'admin' : 'murid';
+    const beat = () => ref.set({ name: String(P.name || 'Pengguna').slice(0, 60), role, at: firebase.firestore.FieldValue.serverTimestamp() }).catch(() => {});
+    beat(); BD.hb = setInterval(beat, 30000);
+    if (canWatch()) BD.unsubP = FB.db.collection('am_classes').doc(BD.code).collection('presence').onSnapshot((qs) => { if (!BD) return; BD.pres = qs.docs.map((x) => Object.assign({ id: x.id }, x.data())); showPresence(); }, () => {});
+  }
+  function showPresence() {
+    const el = document.getElementById('bdPres'); if (!el || !BD) return;
+    const now = Date.now(), act = (BD.pres || []).filter((x) => { const t = x.at && x.at.toMillis ? x.at.toMillis() : now; return now - t < 90000; });
+    const order = { guru: 0, admin: 1, murid: 2 }; act.sort((a, b) => order[a.role] - order[b.role]);
+    const nm = act.filter((x) => x.role === 'murid').length;
+    el.innerHTML = `<div class="row sp"><b style="font-size:13px">Hadir sekarang</b><span class="mut sm">${nm} murid</span></div><div class="row" style="flex-wrap:wrap;gap:6px">${act.map((x) => `<span class="tag ${x.role === 'guru' ? 't3' : x.role === 'admin' ? 't1' : 't2'}">${esc(x.name)}${x.role === 'murid' ? '' : ' · ' + x.role}</span>`).join('') || '<span class="mut sm">Belum ada yang hadir.</span>'}</div>`;
+  }
   function boardOpen(code) {
     if (BD && BD.code === code) return;
     boardClose();
@@ -487,7 +527,8 @@
       if (!BD || BD.code !== code) return;
       if (!snap.exists) { BD.err = 'Kelas tidak dijumpai.'; render(); return; }
       const prev = BD.cls; BD.cls = snap.data(); BD.page = BD.cls.page || 1;
-      const teach = BD.cls.teacher === U.uid || ADMIN;
+      const teach = BD.cls.teacher === U.uid;
+      if (!prev) presenceStart();
       if (!prev && teach && !BD.cls.live) ref.update({ live: true, liveAt: firebase.firestore.FieldValue.serverTimestamp(), page: BD.page }).catch(() => {});
       if (!prev || prev.page !== BD.cls.page || prev.q !== BD.cls.q || prev.live !== BD.cls.live || prev.name !== BD.cls.name) render(); else drawBoard();
     }, () => { if (BD) { BD.err = 'Anda tidak mempunyai akses ke papan kelas ini.'; render(); } });
@@ -498,11 +539,12 @@
       BD.strokes = m; drawBoard();
     }, () => { if (BD) { BD.err = 'Papan tidak dapat dimuat. Pastikan anda ahli kelas ini.'; render(); } });
   }
-  const isTeach = () => BD && BD.cls && (BD.cls.teacher === U.uid || ADMIN);
+  const isTeach = () => BD && BD.cls && BD.cls.teacher === U.uid;
+  const canWatch = () => BD && BD.cls && (BD.cls.teacher === U.uid || ADMIN);
   V.papan = (code) => {
     if (LOCAL || !FB) return `${top('Kelas maya', 'Papan kelas', '#/')}<div class="wrap"><span class="mut">Log masuk dengan Google untuk menyertai kelas maya.</span></div>` + nav('');
     boardOpen(code);
-    const back = isTeach() ? '#/guru/' + code : '#/';
+    const back = isTeach() ? '#/guru/' + code : ADMIN ? '#/admin' : '#/';
     if (BD.err) return `${top('Kelas maya', 'Papan kelas', back)}<div class="wrap"><span class="mut">${esc(BD.err)}</span></div>` + nav('');
     if (!BD.cls) return `${top('Kelas maya', 'Papan kelas', back)}<div class="spin"></div>` + nav('');
     const c = BD.cls, T = isTeach(), pages = Math.max(c.page || 1, ...Object.values(BD.strokes).map((x) => x.p || 1));
@@ -520,7 +562,8 @@
         <div class="grid3"><button class="btn o" style="font-size:13px;padding:10px" data-act="bdUndo">Buat asal</button><button class="btn o" style="font-size:13px;padding:10px" data-act="bdClear">Kosongkan</button><button class="btn o" style="font-size:13px;padding:10px" data-act="bdPick">Soalan</button></div>`;
       if (BD.picker) h += `<div class="card" style="gap:8px"><h2>Papar soalan pada papan</h2><select class="inp" id="bdCh">${CH.map((x) => `<option value="${CHK(x)}">T${x.form} Bab ${x.n} · ${esc(x.name)}</option>`).join('')}</select><button class="btn" data-act="bdQ">Papar soalan rawak</button></div>`;
       h += c.live ? `<button class="btn" style="background:#B42318" data-act="bdEnd">Tamat kelas maya</button>` : `<button class="btn g" data-act="bdStart">Mula semula kelas maya</button>`;
-    } else h += '<span class="mut sm center">Anda sedang melihat papan guru secara langsung.</span>';
+    } else h += `<span class="mut sm center">${ADMIN && !T ? 'Mod pantau admin: anda melihat papan tanpa mengganggu kelas.' : 'Anda sedang melihat papan guru secara langsung.'}</span>`;
+    if (canWatch()) h += '<div class="card" id="bdPres" style="gap:8px"><span class="mut sm">Memuat senarai hadir…</span></div>';
     return h + '</div>' + (T ? '' : nav(''));
   };
   function drawBoard() {
@@ -598,11 +641,12 @@
     else html = V.notfound();
     app.className = (r === 'latihan' || (r === 'trial' && a === 'run' && TR && !TR.done) || r === 'daftar') ? 'nonav' : '';
     app.innerHTML = html;
-    if (r === 'papan') boardMount();
+    if (r === 'papan') { boardMount(); showPresence(); }
     if (r === 'trial' && a === 'run' && TR && !TR.done) {
       const tick = () => { const left = Math.max(0, TR.end - Date.now()), el = document.getElementById('trT'); if (el) el.textContent = Math.floor(left / 3600000) + ':' + String(Math.floor(left / 60000) % 60).padStart(2, '0') + ':' + String(Math.floor(left / 1000) % 60).padStart(2, '0'); if (!left) { toast('Masa tamat. Kertas dihantar.'); trialSubmit(); } };
       tick(); trTick = setInterval(tick, 1000);
     }
+    if (r === 'papan' && BD && canWatch()) trTick = setInterval(showPresence, 15000);
   }
   let lastRoute = '';
   window.addEventListener('hashchange', () => { const k = location.hash; if (k !== lastRoute) { lastRoute = k; if (!/^#\/papan/.test(k)) boardClose(); if (!/^#\/daftar/.test(k)) V._df = null; homeEdit = false; render(); window.scrollTo(0, 0); } });
@@ -616,8 +660,9 @@
     dfSave: () => {
       const nm = document.getElementById('dfName').value.trim().slice(0, 40);
       if (!nm) { toast('Sila isi nama panggilan.'); document.getElementById('dfName').focus(); return; }
-      const f = V._df; P.name = nm; P.form = f.form;
+      const f = V._df; P.name = nm; if (!P._created || ADMIN) P.form = f.form;
       if (f.teacher) { f.t['4'] = ALL4.slice(); f.t['5'] = [1, 2, 3, 4, 5, 6, 7, 8]; } P.taught = { '4': f.t['4'].sort((a, b) => a - b), '5': f.t['5'].sort((a, b) => a - b) };
+      if (ADMIN && P._created && FB && !LOCAL) FB.db.collection('am_users').doc(U.uid).update({ form: P.form }).catch(() => {});
       V._df = null; homeForm = P.form; save(true); location.hash = '#/'; render(); toast('Profil disimpan');
     },
     homeForm: (d) => { homeForm = +d.v; homeEdit = false; render(); },
@@ -648,12 +693,6 @@
     trSubmit: () => { const un = TR.items.filter((x) => x.pick == null).length; if (un && !confirm(un + ' soalan belum dijawab. Hantar juga?')) return; trialSubmit(); window.scrollTo(0, 0); },
     trView: (d) => { TR.view = TR.view === +d.v ? -1 : +d.v; render(); },
     trNew: () => { TR = null; location.hash = '#/trial'; },
-    joinClass: () => {
-      const code = (document.getElementById('clsCode').value || '').trim().toUpperCase();
-      if (!/^[A-Z0-9]{6}$/.test(code)) { toast('Kod kelas mesti 6 aksara.'); return; }
-      FB.db.collection('am_classes').doc(code).get().then((s) => { if (!s.exists) { toast('Kod kelas tidak dijumpai.'); return; } P.classCode = code; save(true); watchMyClass(); render(); toast('Anda telah menyertai kelas ' + (s.data().name || code)); }).catch(() => toast('Tidak dapat menyemak kod. Cuba lagi.'));
-    },
-    leaveClass: () => { if (!confirm('Keluar daripada kelas ini?')) return; const c = P.classCode; P.classCode = ''; save(true); watchMyClass(); FB.db.collection('am_classes').doc(c).collection('members').doc(U.uid).delete().catch(() => {}); render(); },
     guruRefresh: () => { openClass(GU.open.id); render(); },
     copyUid: () => { try { navigator.clipboard.writeText(U.uid).then(() => toast('ID pengguna disalin')); } catch (e) { toast(U.uid); } },
     adTeacher: (d) => {
@@ -662,22 +701,22 @@
       FB.db.collection('am_users').doc(u.id).update({ teacher: nv }).then(() => { u.teacher = nv; if (U && u.id === U.uid) P.teacher = nv; toast(nv ? 'Akaun guru diaktifkan' : 'Status guru dibuang'); render(); }).catch(() => toast('Gagal dikemas kini. Semak peraturan Firestore.'));
     },
     adSaveClass: (d) => {
-      const name = (document.getElementById('kName').value || '').trim().slice(0, 40), teacher = document.getElementById('kTeacher').value;
+      const name = (document.getElementById('kName').value || '').trim().slice(0, 40), teacher = document.getElementById('kTeacher').value, form = +document.getElementById('kForm').value;
       if (!name) { toast('Isi nama kelas.'); return; }
       if (!teacher) { toast('Pilih guru kelas.'); return; }
       if (!d.v) {
         const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let code = ''; for (let i = 0; i < 6; i++) code += A[Math.floor(Math.random() * A.length)];
-        const doc0 = { name, teacher, live: false, page: 1, q: '' };
+        const doc0 = { name, teacher, form, live: false, page: 1, q: '' };
         FB.db.collection('am_classes').doc(code).set(Object.assign({ createdAt: firebase.firestore.FieldValue.serverTimestamp() }, doc0)).then(() => { AD.classes.push(Object.assign({ id: code }, doc0)); GU.classes = null; toast('Kelas dicipta. Kod: ' + code); location.hash = '#/admin/kelas/' + code; }).catch(() => toast('Kelas tidak dapat dicipta. Semak peraturan Firestore.'));
       } else {
-        FB.db.collection('am_classes').doc(d.v).update({ name, teacher }).then(() => { const c = AD.classes.find((x) => x.id === d.v); if (c) { c.name = name; c.teacher = teacher; } GU.classes = null; toast('Kelas dikemas kini'); render(); }).catch(() => toast('Gagal dikemas kini.'));
+        FB.db.collection('am_classes').doc(d.v).update({ name, teacher, form }).then(() => { const c = AD.classes.find((x) => x.id === d.v); if (c) { c.name = name; c.teacher = teacher; c.form = form; } GU.classes = null; toast('Kelas dikemas kini'); render(); }).catch(() => toast('Gagal dikemas kini.'));
       }
     },
     adDelClass: (d) => {
       const c = AD.classes.find((x) => x.id === d.v); if (!c) return;
-      if (!confirm('Padam kelas ' + c.name + ' (' + c.id + ')? Senarai murid dan papan kelas ini akan dipadam. Kemajuan murid tidak terjejas.')) return;
+      if (!confirm('Padam kelas ' + c.name + ' (' + c.id + ')? Murid akan dikeluarkan daripada kelas dan papan kelas ini dipadam. Kemajuan latihan murid tidak terjejas.')) return;
       const ref = FB.db.collection('am_classes').doc(c.id);
-      Promise.all(['members', 'strokes'].map((sc) => ref.collection(sc).get().then((qs) => Promise.all(qs.docs.map((x) => x.ref.delete())))))
+      Promise.all(AD.users.filter((u) => u.classCode === c.id).map((u) => FB.db.collection('am_users').doc(u.id).update({ classCode: '' }).then(() => { u.classCode = ''; }))).then(() => Promise.all(['members', 'strokes', 'presence'].map((sc) => ref.collection(sc).get().then((qs) => Promise.all(qs.docs.map((x) => x.ref.delete()))))))
         .then(() => ref.delete()).then(() => { AD.classes = AD.classes.filter((x) => x.id !== c.id); GU.classes = null; toast('Kelas dipadam'); location.hash = '#/admin'; })
         .catch(() => toast('Kelas tidak dapat dipadam. Cuba lagi.'));
     },
@@ -692,6 +731,19 @@
     bdQClear: () => { FB.db.collection('am_classes').doc(BD.code).update({ q: '' }).catch(() => {}); },
     bdEnd: () => { if (!confirm('Tamatkan kelas maya? Tulisan di papan akan kekal.')) return; const code = BD.code; FB.db.collection('am_classes').doc(code).update({ live: false }).then(() => { GU.classes = null; location.hash = '#/guru/' + code; }).catch(() => toast('Gagal menamatkan kelas.')); },
     bdStart: () => { FB.db.collection('am_classes').doc(BD.code).update({ live: true, liveAt: firebase.firestore.FieldValue.serverTimestamp() }).catch(() => {}); },
+    adSaveUser: (d) => {
+      const u = AD.users.find((x) => x.id === d.v); if (!u) return;
+      assignUser(u, document.getElementById('uClass').value, +document.getElementById('uForm').value).then(() => { toast('Tingkatan dan kelas disimpan'); render(); }).catch(() => toast('Gagal disimpan. Semak peraturan Firestore.'));
+    },
+    adAddMember: (d) => {
+      const uid = document.getElementById('kAdd').value; if (!uid) { toast('Pilih murid dahulu.'); return; }
+      const u = AD.users.find((x) => x.id === uid), c = AD.classes.find((x) => x.id === d.v);
+      assignUser(u, c.id, c.form || u.form || 4).then(() => { toast((u.name || 'Murid') + ' dimasukkan ke ' + c.name); render(); }).catch(() => toast('Gagal. Semak peraturan Firestore.'));
+    },
+    adRmMember: (d) => {
+      const u = AD.users.find((x) => x.id === d.v); if (!u || !confirm('Keluarkan ' + (u.name || 'murid') + ' daripada kelas ini?')) return;
+      assignUser(u, '', u.form || 4).then(() => { toast('Murid dikeluarkan'); render(); }).catch(() => toast('Gagal. Semak peraturan Firestore.'));
+    },
     adReload: () => { AD.users = null; render(); },
     logout: () => { if (!confirm('Log keluar?')) return; FB.auth.signOut(); }
   };

@@ -36,18 +36,19 @@ service cloud.firestore {
       allow get: if signedIn();
       allow list: if signedIn() && (resource.data.teacher == request.auth.uid || isAdmin());
       allow create: if isAdmin() && code.matches('^[A-Z0-9]{6}$')
-        && request.resource.data.keys().hasOnly(['teacher', 'name', 'form', 'createdAt', 'live', 'liveAt', 'q', 'page', 'meet', 'next', 'dur', 'note'])
+        && request.resource.data.keys().hasOnly(['teacher', 'name', 'form', 'createdAt', 'live', 'liveAt', 'q', 'page', 'meet', 'next', 'dur', 'note', 'muteAt'])
         && request.resource.data.teacher is string
         && request.resource.data.name is string && request.resource.data.name.size() <= 60;
       allow update: if signedIn() && (
-        (isAdmin() && request.resource.data.keys().hasOnly(['teacher', 'name', 'form', 'createdAt', 'live', 'liveAt', 'q', 'page', 'meet', 'next', 'dur', 'note'])
+        (isAdmin() && request.resource.data.keys().hasOnly(['teacher', 'name', 'form', 'createdAt', 'live', 'liveAt', 'q', 'page', 'meet', 'next', 'dur', 'note', 'muteAt'])
           && request.resource.data.name is string && request.resource.data.name.size() <= 60)
         || (resource.data.teacher == request.auth.uid
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['live', 'liveAt', 'q', 'page', 'meet', 'next', 'dur', 'note'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['live', 'liveAt', 'q', 'page', 'meet', 'next', 'dur', 'note', 'muteAt'])
           && (!('q' in request.resource.data) || (request.resource.data.q is string && request.resource.data.q.size() <= 3000))))
         && (!('meet' in request.resource.data) || (request.resource.data.meet is string && request.resource.data.meet.matches('^(https://meet[.]google[.]com/[a-z0-9-]{3,40})?$')))
         && (!('next' in request.resource.data) || request.resource.data.next is int)
         && (!('dur' in request.resource.data) || (request.resource.data.dur is int && request.resource.data.dur <= 600))
+        && (!('muteAt' in request.resource.data) || request.resource.data.muteAt is int)
         && (!('note' in request.resource.data) || (request.resource.data.note is string && request.resource.data.note.size() <= 200));
       allow delete: if isAdmin();
       match /members/{uid} {
@@ -82,6 +83,27 @@ service cloud.firestore {
             || (request.resource.data.role == 'guru' && clsTeacher(code))
             || (request.resource.data.role == 'admin' && isAdmin()));
         allow delete: if signedIn() && (isAdmin() || clsTeacher(code) || resource.data.uid == request.auth.uid);
+      }
+      // Suara kelas (WebRTC): senarai peserta suara
+      match /voice/{uid} {
+        allow read: if signedIn() && (isAdmin() || clsTeacher(code) || clsMember(code));
+        allow create, update: if signedIn() && request.auth.uid == uid && (isAdmin() || clsTeacher(code) || clsMember(code))
+          && request.resource.data.keys().hasOnly(['name', 'role', 'sess', 'mute', 'at'])
+          && request.resource.data.name is string && request.resource.data.name.size() <= 60
+          && request.resource.data.sess is string && request.resource.data.sess.size() <= 40
+          && request.resource.data.mute is bool
+          && request.resource.data.role in ['guru', 'murid', 'admin'];
+        allow delete: if signedIn() && (request.auth.uid == uid || isAdmin() || clsTeacher(code));
+      }
+      // Isyarat sambungan suara antara dua peranti (dipadam selepas dibaca)
+      match /sig/{id} {
+        allow read: if signedIn() && (resource.data.to == request.auth.uid || resource.data.from == request.auth.uid);
+        allow create: if signedIn() && request.resource.data.from == request.auth.uid && (isAdmin() || clsTeacher(code) || clsMember(code))
+          && request.resource.data.keys().hasOnly(['from', 'to', 'fs', 'ts', 'k', 'd', 'at', 'n'])
+          && request.resource.data.to is string && request.resource.data.to.size() <= 128
+          && request.resource.data.k in ['offer', 'answer', 'ice']
+          && request.resource.data.d is string && request.resource.data.d.size() <= 20000;
+        allow delete: if signedIn() && (resource.data.to == request.auth.uid || resource.data.from == request.auth.uid);
       }
       // Papan putih kelas maya: guru menulis, ahli kelas membaca
       match /strokes/{id} {

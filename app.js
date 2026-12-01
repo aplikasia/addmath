@@ -519,7 +519,7 @@
   let BD = null, MYCLS = null, myClsUnsub = null;
   const htmlText = (h) => String(h).replace(/<span class="fr"><span>(.*?)<\/span><span>(.*?)<\/span><\/span>/g, '($1)/($2)').replace(/<sup>(.*?)<\/sup>/g, '^$1').replace(/<sub>(.*?)<\/sub>/g, '_$1').replace(/<br>/g, '\n').replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
   function boardClose() {
-    wakeOff(); if (!BD) return; try { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch (e) {} BD.unsubC && BD.unsubC(); BD.unsubS && BD.unsubS(); BD.unsubP && BD.unsubP(); BD.unsubM && BD.unsubM(); BD.unsubCh && BD.unsubCh(); clearInterval(BD.hb);
+    wakeOff(); if (!BD) return; try { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch (e) {} BD.unsubC && BD.unsubC(); BD.unsubS && BD.unsubS(); BD.unsubP && BD.unsubP(); BD.unsubM && BD.unsubM(); BD.unsubCh && BD.unsubCh(); BD.unsubVo && BD.unsubVo(); clearInterval(BD.hb); vcLeave(true);
     if (BD.presOn) FB.db.collection('am_classes').doc(BD.code).collection('presence').doc(U.uid).delete().catch(() => {});
     BD = null;
   }
@@ -555,6 +555,126 @@
       <div class="row mut sm" style="gap:14px;padding-top:4px">${dot(true)}<span>Online dan hadir</span>${dot(false)}<span>Belum hadir / tidak hadir</span></div>`;
   }
 
+
+  /* ---------------- Suara kelas: WebRTC terus antara peranti, isyarat melalui Firestore ---------------- */
+  const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }].concat((window.AM_CONFIG && window.AM_CONFIG.turn) || []);
+  const VMAX = 8;
+  let VC = null, actx = null;
+  const vFresh = (v) => { const t = v.at && v.at.toMillis ? v.at.toMillis() : Date.now(); return Date.now() - t < 65000; };
+  const vList = () => ((BD && BD.voice) || []).filter((v) => v.sess && vFresh(v));
+  function vcBox() { let b = document.getElementById('rtcAudio'); if (!b) { b = document.createElement('div'); b.id = 'rtcAudio'; b.style.display = 'none'; document.body.appendChild(b); } return b; }
+  function vcAnalyser(stream) {
+    try { if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume().catch(() => {}); const an = actx.createAnalyser(); an.fftSize = 256; actx.createMediaStreamSource(stream).connect(an); const buf = new Uint8Array(an.fftSize); return () => { an.getByteTimeDomainData(buf); let m = 0; for (let i = 0; i < buf.length; i++) m = Math.max(m, Math.abs(buf[i] - 128)); return m; }; } catch (e) { return null; }
+  }
+  const vRef = () => FB.db.collection('am_classes').doc(VC.code);
+  function vcSend(to, ts, k, d) { if (!VC) return; vRef().collection('sig').doc().set({ from: U.uid, to, fs: VC.sess, ts, k, d: JSON.stringify(d), at: Date.now(), n: VC.n++ }).catch(() => {}); }
+  function vcClosePeer(id) { const p = VC && VC.peers[id]; if (!p) return; try { p.pc.close(); } catch (e) {} if (p.audio) p.audio.remove(); delete VC.peers[id]; }
+  function vcFlush(p) { const q = p.q.splice(0); q.forEach((c) => p.pc.addIceCandidate(c).catch(() => {})); }
+  function vcPeer(id, rs, offer) {
+    const pc = new RTCPeerConnection({ iceServers: ICE });
+    const p = VC.peers[id] = { pc, rs, q: (VC.early[id + rs] || []), state: 'menyambung' }; delete VC.early[id + rs];
+    VC.stream.getTracks().forEach((t) => pc.addTrack(t, VC.stream));
+    pc.onicecandidate = (e) => { if (e.candidate) vcSend(id, rs, 'ice', e.candidate.toJSON()); };
+    pc.ontrack = (e) => {
+      let a = p.audio; if (!a) { a = p.audio = document.createElement('audio'); a.autoplay = true; a.setAttribute('playsinline', ''); vcBox().appendChild(a); }
+      a.srcObject = e.streams[0] || new MediaStream([e.track]); a.play().catch(() => { if (VC) { VC.needTap = true; voiceShow(); } });
+      p.lvl = vcAnalyser(a.srcObject);
+    };
+    pc.onconnectionstatechange = () => {
+      const st = pc.connectionState; p.state = st === 'connected' ? 'ok' : st === 'failed' ? 'gagal' : st === 'disconnected' ? 'terputus' : 'menyambung';
+      if (st === 'failed' && offer && !p.retried) { p.retried = true; pc.createOffer({ iceRestart: true }).then((o) => pc.setLocalDescription(o)).then(() => vcSend(id, rs, 'offer', { type: pc.localDescription.type, sdp: pc.localDescription.sdp })).catch(() => {}); }
+      voiceShow();
+    };
+    if (offer) pc.createOffer().then((o) => pc.setLocalDescription(o)).then(() => vcSend(id, rs, 'offer', { type: pc.localDescription.type, sdp: pc.localDescription.sdp })).catch(() => {});
+    return p;
+  }
+  async function vcSignal(x) {
+    if (!VC || x.ts !== VC.sess) return;
+    const id = x.from; let p = VC.peers[id]; let d; try { d = JSON.parse(x.d); } catch (e) { return; }
+    try {
+      if (x.k === 'offer') {
+        if (p && p.rs !== x.fs) { vcClosePeer(id); p = null; }
+        if (!p) p = vcPeer(id, x.fs, false);
+        await p.pc.setRemoteDescription(d); const a = await p.pc.createAnswer(); await p.pc.setLocalDescription(a);
+        vcSend(id, x.fs, 'answer', { type: a.type, sdp: a.sdp }); vcFlush(p);
+      } else if (x.k === 'answer') { if (!p || p.rs !== x.fs) return; await p.pc.setRemoteDescription(d); vcFlush(p); }
+      else if (x.k === 'ice') {
+        if (!p || p.rs !== x.fs) { (VC.early[id + x.fs] = VC.early[id + x.fs] || []).push(d); return; }
+        if (p.pc.remoteDescription) await p.pc.addIceCandidate(d); else p.q.push(d);
+      }
+    } catch (e) {}
+    voiceShow();
+  }
+  function vcSync() {
+    if (!VC) return;
+    const others = vList().filter((v) => v.id !== U.uid);
+    Object.keys(VC.peers).forEach((id) => { const o = others.find((v) => v.id === id); if (!o || o.sess !== VC.peers[id].rs) vcClosePeer(id); });
+    others.slice(0, VMAX - 1).forEach((v) => { if (!VC.peers[v.id] && U.uid < v.id) vcPeer(v.id, v.sess, true); });
+  }
+  function vcMe() { return { name: String(P.name || 'Pengguna').slice(0, 60), role: VC.role, sess: VC.sess, mute: VC.mute, at: firebase.firestore.FieldValue.serverTimestamp() }; }
+  async function vcJoin() {
+    if (VC || !BD || !BD.cls) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.RTCPeerConnection) { toast('Pelayar ini tidak menyokong suara. Guna Chrome, Safari atau Edge terkini.'); return; }
+    if (vList().filter((v) => v.id !== U.uid).length >= VMAX) { toast('Suara kelas penuh (maksimum ' + VMAX + ' orang).'); return; }
+    let stream; try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false }); } catch (e) { toast('Mikrofon tidak dibenarkan. Benarkan akses mikrofon untuk laman ini dalam tetapan pelayar.'); return; }
+    if (!BD || VC) { stream.getTracks().forEach((t) => t.stop()); return; }
+    const code = BD.code, T = isTeach();
+    VC = { code, sess: Math.random().toString(36).slice(2, 12), stream, mute: !T, peers: {}, early: {}, seen: {}, n: 0, chain: Promise.resolve(), role: T ? 'guru' : ADMIN && P.classCode !== code ? 'admin' : 'murid', muteAt: (BD.cls && BD.cls.muteAt) || 0 };
+    stream.getAudioTracks().forEach((t) => { t.enabled = !VC.mute; });
+    VC.myLvl = vcAnalyser(stream);
+    try { await vRef().collection('voice').doc(U.uid).set(vcMe()); } catch (e) { toast('Tidak dapat menyertai suara. Tampal peraturan Firestore terkini.'); vcLeave(); return; }
+    if (!VC) return;
+    VC.hb = setInterval(() => { if (VC) vRef().collection('voice').doc(U.uid).set(vcMe()).catch(() => {}); }, 20000);
+    VC.unsubS = vRef().collection('sig').where('to', '==', U.uid).onSnapshot((qs) => {
+      if (!VC) return;
+      const fresh = qs.docs.filter((d) => !VC.seen[d.id]).map((d) => { VC.seen[d.id] = 1; d.ref.delete().catch(() => {}); return d.data(); }).sort((a, b) => (a.at - b.at) || (a.n - b.n));
+      fresh.forEach((x) => { VC.chain = VC.chain.then(() => vcSignal(x)); });
+    }, () => {});
+    VC.meter = setInterval(vcMeter, 250);
+    vcSync(); render();
+    toast(VC.mute ? 'Anda dalam suara kelas. Mikrofon dibisukan; tekan Buka mikrofon untuk bercakap.' : 'Anda dalam suara kelas.');
+  }
+  function vcLeave(quiet) {
+    if (!VC) return; const v = VC; VC = null;
+    clearInterval(v.hb); clearInterval(v.meter); v.unsubS && v.unsubS();
+    Object.keys(v.peers).forEach((id) => { try { v.peers[id].pc.close(); } catch (e) {} if (v.peers[id].audio) v.peers[id].audio.remove(); });
+    v.stream.getTracks().forEach((t) => t.stop());
+    const ref = FB.db.collection('am_classes').doc(v.code);
+    ref.collection('voice').doc(U.uid).delete().catch(() => {});
+    ref.collection('sig').where('from', '==', U.uid).get().then((qs) => qs.docs.forEach((d) => d.ref.delete().catch(() => {}))).catch(() => {});
+    if (!quiet) render();
+  }
+  function vcSetMute(m) {
+    if (!VC) return; VC.mute = m; VC.stream.getAudioTracks().forEach((t) => { t.enabled = !m; });
+    vRef().collection('voice').doc(U.uid).set(vcMe()).catch(() => {}); voiceShow();
+  }
+  function vcMeter() {
+    if (!VC) return;
+    document.querySelectorAll('[data-vid]').forEach((el) => {
+      const id = el.dataset.vid; let lv = 0;
+      if (id === U.uid) lv = !VC.mute && VC.myLvl ? VC.myLvl() : 0; else { const p = VC.peers[id]; lv = p && p.lvl ? p.lvl() : 0; }
+      el.classList.toggle('talk', lv > 10);
+    });
+  }
+  function voiceCard() {
+    const c = BD.cls, T = isTeach(), list = vList(), on = !!(VC && VC.code === BD.code);
+    const canJoin = c.live || T;
+    const st = (v) => { if (v.id === U.uid) return on ? (VC.mute ? 'bisu' : 'mikrofon dibuka') : ''; const p = VC && VC.peers[v.id]; const m = v.mute ? 'bisu' : 'mikrofon dibuka'; if (!on) return m; if (!p) return 'menyambung…'; return p.state === 'ok' ? m : p.state === 'gagal' ? '<span style="color:#B42318">gagal bersambung</span>' : p.state === 'terputus' ? 'terputus…' : 'menyambung…'; };
+    const fail = on && Object.values(VC.peers).some((p) => p.state === 'gagal');
+    return `<div class="row sp"><b style="font-size:14px">Suara kelas</b><span class="tag ${list.length ? 't4' : 't0'}">${list.length} dalam suara</span></div>
+      ${on ? `<div class="grid2"><button class="btn ${VC.mute ? 'g' : 'o'}" style="font-size:13px;padding:10px" data-act="vcMute">${VC.mute ? 'Buka mikrofon' : 'Bisukan saya'}</button><button class="btn o" style="font-size:13px;padding:10px;border-color:#B42318;color:#B42318" data-act="vcLeave">Keluar suara</button></div>
+        ${VC.needTap ? '<button class="btn" data-act="vcTap">Ketik untuk dengar suara</button>' : ''}
+        ${T ? '<button class="lnk" style="padding:0;align-self:flex-start" data-act="vcMuteAll">Bisukan semua murid</button>' : ''}`
+      : canJoin ? '<button class="btn g" data-act="vcJoin">Sertai suara (mikrofon)</button>' : '<span class="mut sm">Suara dibuka apabila guru memulakan kelas maya.</span>'}
+      ${list.length ? `<div style="display:flex;flex-direction:column">${list.map((v) => `<div class="row vrow" style="padding:6px 0;border-top:1px solid #EEF0F5"><span class="vdot ${v.mute ? 'off' : ''}" data-vid="${esc(v.id)}"></span><span style="flex:1;font-size:14px;font-weight:600">${esc(v.id === U.uid ? 'Anda' : v.name)}${v.role !== 'murid' ? ` <span class="tag ${v.role === 'guru' ? 't3' : 't1'}" style="padding:1px 6px;font-size:10px">${v.role}</span>` : ''}</span><span class="mut sm">${st(v)}</span></div>`).join('')}</div>` : '<span class="mut sm">Belum ada sesiapa dalam suara.</span>'}
+      ${fail ? '<span class="sm" style="color:#B42318">Rangkaian sesetengah peranti menyekat sambungan suara terus. Cuba tukar ke WiFi atau data telefon lain.</span>' : ''}
+      ${!on && canJoin ? '<span class="mut sm">Guna fon kepala untuk elak bunyi bergema. Murid masuk dalam keadaan bisu.</span>' : ''}`;
+  }
+  function voiceShow() {
+    const el = document.getElementById('bdVoice'); if (el && BD && BD.cls) el.innerHTML = voiceCard();
+    const mb = document.getElementById('bdMicBtn'); if (mb && VC) { mb.textContent = VC.mute ? 'Buka mik' : 'Bisu'; mb.className = 'btn ' + (VC.mute ? 'g' : 'o'); }
+  }
+  window.addEventListener('pagehide', () => { if (VC) vcLeave(true); });
   function boardOpen(code) {
     if (BD && BD.code === code) return;
     boardClose();
@@ -564,9 +684,14 @@
       if (!BD || BD.code !== code) return;
       if (!snap.exists) { BD.err = 'Kelas tidak dijumpai.'; render(); return; }
       const prev = BD.cls; BD.cls = snap.data(); BD.page = BD.cls.page || 1;
+      if (VC && VC.code === code && VC.role === 'murid') {
+        if (!BD.cls.live) { vcLeave(true); toast('Kelas maya tamat. Suara ditutup.'); }
+        else if ((BD.cls.muteAt || 0) > VC.muteAt) { VC.muteAt = BD.cls.muteAt; if (!VC.mute) { vcSetMute(true); toast('Guru membisukan semua murid.'); } }
+      }
       const teach = BD.cls.teacher === U.uid;
       if (!prev || prev.page !== BD.cls.page || prev.q !== BD.cls.q || prev.live !== BD.cls.live || prev.name !== BD.cls.name || prev.meet !== BD.cls.meet || prev.next !== BD.cls.next || prev.note !== BD.cls.note || prev.dur !== BD.cls.dur) render(); else drawBoard();
     }, () => { if (BD) { BD.err = 'Anda tidak mempunyai akses ke papan kelas ini.'; render(); } });
+    BD.voice = []; BD.unsubVo = ref.collection('voice').onSnapshot((qs) => { if (!BD || BD.code !== code) return; BD.voice = qs.docs.map((d) => Object.assign({ id: d.id }, d.data())); vcSync(); voiceShow(); }, () => {});
     BD.chat = []; BD.unsubCh = ref.collection('chat').orderBy('t', 'desc').limit(150).onSnapshot((qs) => {
       if (!BD || BD.code !== code) return;
       BD.chat = qs.docs.map((d) => { const x = d.data(); return { id: d.id, uid: x.uid, name: x.name, role: x.role, text: x.text, t: x.t && x.t.toMillis ? x.t.toMillis() : Date.now() }; }).reverse();
@@ -634,7 +759,7 @@
       <div class="row sp">${live}<span class="row" style="gap:6px">${T ? `<button class="btn o" style="width:auto;padding:6px 10px;font-size:13px" data-act="bdPage" data-v="-1" ${BD.page > 1 ? '' : 'disabled'} aria-label="Halaman sebelum">‹</button>` : ''}<b style="font-size:13px">Halaman ${BD.page}${T ? ' / ' + pages : ''}</b>${T ? `<button class="btn o" style="width:auto;padding:6px 10px;font-size:13px" data-act="bdPage" data-v="1" aria-label="Halaman seterusnya">›</button>` : ''}</span></div>
       ${T || (ADMIN && c.live) ? (c.live ? `<button class="btn" style="background:#B42318" data-act="bdEnd">Tamat kelas maya</button>` : T ? `<button class="btn g" data-act="bdStart">Mula kelas maya</button>` : '') : ''}
       ${!T && !c.live ? '<div class="tip" style="padding:10px 12px"><span style="font-size:13px">Kelas maya belum bermula. Halaman ini akan dikemas kini secara langsung apabila guru memulakan kelas.</span></div>' : ''}
-      <div class="row sp" style="gap:8px">${T ? `<span class="mut sm">${BD.penOnly ? 'Mod pen: sentuhan jari diabaikan' : 'Tulis dengan jari atau pen stylus'}</span>` : '<span></span>'}<span class="row" style="gap:6px"><button class="btn ${BD.chatOpen ? 'o' : ''}" id="bdChatBtn" style="width:auto;padding:6px 12px;font-size:13px" data-act="bdChat">Chat kelas</button><button class="btn o" style="width:auto;padding:6px 12px;font-size:13px" data-act="bdFull">${BD.full ? 'Keluar skrin penuh' : 'Skrin penuh'}</button></span></div>
+      <div class="row sp" style="gap:8px">${T ? `<span class="mut sm">${BD.penOnly ? 'Mod pen: sentuhan jari diabaikan' : 'Tulis dengan jari atau pen stylus'}</span>` : '<span></span>'}<span class="row" style="gap:6px">${VC && VC.code === code ? `<button class="btn ${VC.mute ? 'g' : 'o'}" id="bdMicBtn" style="width:auto;padding:6px 12px;font-size:13px" data-act="vcMute">${VC.mute ? 'Buka mik' : 'Bisu'}</button>` : ''}<button class="btn ${BD.chatOpen ? 'o' : ''}" id="bdChatBtn" style="width:auto;padding:6px 12px;font-size:13px" data-act="bdChat">Chat kelas</button><button class="btn o" style="width:auto;padding:6px 12px;font-size:13px" data-act="bdFull">${BD.full ? 'Keluar skrin penuh' : 'Skrin penuh'}</button></span></div>
       <div id="bdWrap" style="position:relative;background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden;touch-action:${T ? 'none' : 'auto'}"><canvas id="bd" style="display:block;width:100%;cursor:${T ? 'crosshair' : 'default'}" aria-label="Papan putih kelas"></canvas></div></div><div class="room-side">${chatBox()}<div class="side-extra">
       ${schedCard(c, code, T)}
       ${T ? `<div class="card" style="gap:8px"><button class="row sp" data-act="bdSet" aria-expanded="${!!BD.setOpen}" style="border:0;background:none;padding:0;width:100%;text-align:left"><h2>Tetapan kelas</h2><span class="lnk" style="padding:0">${BD.setOpen ? 'Tutup' : 'Buka'}</span></button>
@@ -662,6 +787,7 @@
     }
     if (!T) h += `<span class="mut sm center">${ADMIN && !T ? 'Mod pantau admin: anda melihat papan tanpa mengganggu kelas.' : 'Anda sedang melihat papan guru secara langsung.'}</span>`;
 
+    h += `<div class="card voicecard" id="bdVoice" style="gap:8px">${voiceCard()}</div>`;
     if (canWatch()) h += '<div class="card" id="bdPres" style="gap:8px"><span class="mut sm">Memuat senarai kehadiran…</span></div>';
     return h + '</div></div>' + (BD.full ? '' : nav(ADMIN && !T ? 'akaun' : ''));
   };
@@ -834,6 +960,11 @@
       try { if (BD.full && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); else if (!BD.full && document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch (e) {}
       render(); window.scrollTo(0, 0);
     },
+    vcJoin: () => { vcJoin(); },
+    vcLeave: () => { vcLeave(); toast('Anda keluar daripada suara kelas.'); },
+    vcMute: () => { if (VC) vcSetMute(!VC.mute); },
+    vcTap: () => { if (!VC) return; VC.needTap = false; Object.values(VC.peers).forEach((p) => p.audio && p.audio.play().catch(() => {})); if (actx) actx.resume().catch(() => {}); voiceShow(); },
+    vcMuteAll: () => { FB.db.collection('am_classes').doc(BD.code).update({ muteAt: Date.now() }).then(() => toast('Semua murid dibisukan.')).catch(() => toast('Tidak dapat membisukan. Tampal peraturan Firestore terkini.')); },
     bdChat: () => { BD.chatOpen = !BD.chatOpen; BD.chatScrolled = false; render(); if (BD.chatOpen) { const i = document.getElementById('bdMsg'); if (i && window.innerWidth >= 1000) i.focus(); } },
     bdSend: () => {
       const i = document.getElementById('bdMsg'); const text = (i.value || '').trim().slice(0, 500); if (!text) return;

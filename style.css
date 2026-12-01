@@ -147,11 +147,11 @@ svg text{font-family:inherit}
 .room-side>*{order:1}
 .room-side>.side-extra{order:2}
 .room-side>#bdPres{order:3}
-#app.solo-app{max-width:none;padding:8px 10px 10px}
-.solo{display:flex;flex-direction:column;gap:8px}
+#app.solo-app{max-width:none;padding:6px 8px 4px;min-height:0}
+.solo{display:flex;flex-direction:column;gap:6px}
 .solo-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .solo-nm{font-weight:800;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px;display:flex;align-items:center}
-.solo-q{background:var(--pri2);border-radius:10px;padding:6px 10px;font-size:14px;white-space:pre-line;max-height:66px;overflow:auto}
+.solo-q{position:absolute;top:8px;right:8px;max-width:min(46%,420px);max-height:40%;overflow:auto;background:rgba(238,241,253,.94);border:1px solid #C7D0F5;border-radius:10px;padding:6px 10px;font-size:14px;white-space:pre-line;display:flex;flex-wrap:wrap;align-items:center;gap:4px}.solo-q>div{flex-basis:100%}
 .chat-badge{display:inline-block;min-width:18px;padding:0 5px;margin-left:4px;border-radius:99px;background:#D92D20;color:#fff;font-size:11px;line-height:18px;text-align:center}
 .chatbox{gap:8px;order:0!important}
 .chat-list{display:flex;flex-direction:column;gap:8px;overflow-y:auto;height:340px;padding:4px 2px;border-top:1px solid #EEF0F5;border-bottom:1px solid #EEF0F5}

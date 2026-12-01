@@ -165,7 +165,7 @@
     const t = (h, ic, lb, k) => `<a href="${h}" class="${active === k ? 'on' : ''}" ${active === k ? 'aria-current="page"' : ''}>${ic}${lb}</a>`;
     return `<nav class="nav"><div><span class="brand"><span>∑</span>AddMath</span>${t('#/', IC.home, 'Utama', '')}${t('#/graf', IC.graf, 'Graf', 'graf')}${t('#/trial', IC.paper, 'Trial SPM', 'trial')}${t('#/akaun', IC.user, 'Akaun', 'akaun')}</div></nav>`;
   }
-  const top = (k, t, back) => `<div class="top">${back ? `<a class="back" href="${back}" aria-label="Kembali">${IC.back}</a>` : ''}<div style="flex:1;min-width:0"><div class="k">${k}</div><h1>${t}</h1></div></div>`;
+  const top = (k, t, back) => `<div class="top">${back ? `<a class="back" href="${back}" data-act="goBack" data-v="${back}" aria-label="Kembali">${IC.back}</a>` : ''}<div style="flex:1;min-width:0"><div class="k">${k}</div><h1>${t}</h1></div></div>`;
   let homeForm = null, homeEdit = false;
 
   const V = {};
@@ -802,6 +802,8 @@
     BD.cls.ar = ar; const cv = document.getElementById('bd'); if (cv) cv.width = 0; drawBoard();
     FB.db.collection('am_classes').doc(BD.code).update({ ar }).catch(() => {});
   }
+  let lastWide = qWide();
+  window.addEventListener('resize', () => { const w = qWide(); if (w !== lastWide) { lastWide = w; if (BD && !BD.solo && route().r === 'papan') render(); } });
   window.addEventListener('resize', () => { if (BD && BD.solo) { clearTimeout(soloFitT); soloFitT = setTimeout(soloFit, 400); } });
   const soloLink = (code) => APPURL + '#/papan/' + code + '/tulis';
   V.papanSolo = (code) => {
@@ -825,6 +827,13 @@
     </div>`;
   };
   const offTxt = (c) => (c.liveAt && !(c.next && c.next > ((c.liveAt.toMillis && c.liveAt.toMillis()) || 0))) ? 'Kelas maya telah ditamatkan' : 'Kelas maya belum bermula';
+  function qWide() { return window.innerWidth >= 1000; }
+  function qCard(c, T) {
+    if (!c.q && !(T && BD.picker)) return '';
+    return `<div class="card qcard" style="gap:8px">
+      ${c.q ? `<div class="row sp"><b style="font-size:13px;color:var(--pri)">SOALAN</b>${T ? `<span class="row" style="gap:12px"><button class="lnk" data-act="bdPick" style="padding:0">${BD.picker ? 'Tutup' : 'Tukar soalan'}</button><button class="lnk" data-act="bdQClear" style="padding:0;color:#B42318">Buang</button></span>` : ''}</div><div class="q" style="white-space:pre-line;font-size:15px">${esc(c.q)}</div>` : ''}
+      ${T && BD.picker ? `<div style="display:flex;flex-direction:column;gap:8px;${c.q ? 'border-top:1px solid #EEF0F5;padding-top:8px' : ''}"><b style="font-size:14px">Papar soalan pada papan</b><select class="inp" id="bdCh">${CH.map((x) => `<option value="${CHK(x)}">T${x.form} Bab ${x.n} · ${esc(x.name)}</option>`).join('')}</select><div class="grid2"><button class="btn o" data-act="bdPick">Batal</button><button class="btn" data-act="bdQ">Papar soalan rawak</button></div></div>` : ''}</div>`;
+  }
   V.papan = (code, mode) => {
     if (LOCAL || !FB) return `${top('Kelas maya', 'Papan kelas', '#/')}<div class="wrap"><span class="mut">Log masuk dengan Google untuk menyertai kelas maya.</span></div>` + nav('');
     boardOpen(code);
@@ -842,7 +851,8 @@
       ${T || (ADMIN && c.live) ? (c.live ? `<button class="btn" style="background:#B42318" data-act="bdEnd">Tamat kelas maya</button>` : T ? `<button class="btn g" data-act="bdStart">Mula kelas maya</button>` : '') : ''}
       ${c.live ? '' : T || ADMIN ? `<div class="tip" style="padding:10px 12px;background:#FFFAEB;border-color:#FEC84B"><span style="font-size:13px"><b>Papan luar talian.</b> ${T ? 'Murid tidak nampak papan ini sehingga anda tekan Mula kelas maya. Anda boleh sediakan tulisan dahulu.' : 'Murid tidak nampak papan ini kerana kelas maya tidak berlangsung.'}</span></div>` : ''}
       <div class="row sp" style="gap:8px">${T ? `<span class="mut sm">${BD.penOnly ? 'Mod pen: sentuhan jari diabaikan' : 'Tulis dengan jari atau pen stylus'}</span>` : '<span></span>'}<span class="row" style="gap:6px">${VC && VC.code === code ? `<button class="btn ${VC.mute ? 'g' : 'o'}" id="bdMicBtn" style="width:auto;padding:6px 12px;font-size:13px" data-act="vcMute">${VC.mute ? 'Buka mik' : 'Bisu'}</button>` : ''}<button class="btn ${BD.chatOpen ? 'o' : ''}" id="bdChatBtn" style="width:auto;padding:6px 12px;font-size:13px" data-act="bdChat">Chat kelas</button>${boardOn() ? `<button class="btn o" style="width:auto;padding:6px 12px;font-size:13px" data-act="bdFull">${BD.full ? 'Keluar skrin penuh' : 'Skrin penuh'}</button>` : ''}</span></div>
-      ${boardOn() ? `<div id="bdWrap" style="position:relative;background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden;touch-action:${T ? 'none' : 'auto'}"><canvas id="bd" style="display:block;width:100%;cursor:${T ? 'crosshair' : 'default'}" aria-label="Papan putih kelas"></canvas></div>` : `<div class="offboard"><span class="offdot"></span><b style="font-size:17px">${offTxt(c)}</b><span class="mut sm">Papan putih luar talian. Ia akan dibuka secara automatik apabila guru memulakan kelas maya; tidak perlu muat semula halaman.</span></div>`}</div><div class="room-side">${chatBox()}<div class="side-extra">
+      ${qWide() ? '' : qCard(c, T)}
+      ${boardOn() ? `<div id="bdWrap" style="position:relative;background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden;touch-action:${T ? 'none' : 'auto'}"><canvas id="bd" style="display:block;width:100%;cursor:${T ? 'crosshair' : 'default'}" aria-label="Papan putih kelas"></canvas></div>` : `<div class="offboard"><span class="offdot"></span><b style="font-size:17px">${offTxt(c)}</b><span class="mut sm">Papan putih luar talian. Ia akan dibuka secara automatik apabila guru memulakan kelas maya; tidak perlu muat semula halaman.</span></div>`}</div><div class="room-side">${qWide() ? qCard(c, T) : ''}${chatBox()}<div class="side-extra">
       ${schedCardFull(code)}
       ${T ? `<div class="card" style="gap:8px"><button class="row sp" data-act="bdSet" aria-expanded="${!!BD.setOpen}" style="border:0;background:none;padding:0;width:100%;text-align:left"><h2>Tetapan kelas</h2><span class="lnk" style="padding:0">${BD.setOpen ? 'Tutup' : 'Buka'}</span></button>
         ${BD.setOpen ? `<label class="f">Pautan Google Meet<input class="inp" id="bdMeet" inputmode="url" placeholder="https://meet.google.com/abc-defg-hij" value="${esc(c.meet || '')}"></label>
@@ -853,7 +863,6 @@
         ${BD.qr ? `<img alt="Kod QR pautan papan tulis" width="180" height="180" style="align-self:center;border-radius:8px" src="https://api.qrserver.com/v1/create-qr-code/?size=360x360&margin=8&data=${encodeURIComponent(soloLink(code))}">` : ''}
         <div class="grid2"><button class="btn o" style="font-size:13px;padding:10px" data-act="bdSoloCopy">Salin pautan</button><button class="btn o" style="font-size:13px;padding:10px" data-act="bdQr">${BD.qr ? 'Tutup kod QR' : 'Kod QR'}</button></div>
         <a class="lnk" style="padding:0" href="#/papan/${esc(code)}/tulis">Atau jadikan peranti ini papan tulis sahaja</a></div>` : ''}
-      ${c.q ? `<div class="card" style="gap:6px;border-color:#8FA0EC"><div class="row sp"><b style="font-size:13px;color:var(--pri)">Soalan</b>${T ? '<button class="lnk" data-act="bdQClear" style="padding:0">Buang</button>' : ''}</div><div class="q" style="white-space:pre-line;font-size:15px">${esc(c.q)}</div></div>` : ''}
       ${c.meet ? `<a class="btn g" href="${esc(c.meet)}" target="_blank" rel="noopener">${T ? 'Buka Google Meet' : c.live ? 'Sertai video (Google Meet)' : 'Buka Google Meet kelas'}</a>` : ''}</div>`;
     if (T) {
       h += `<div class="row" style="flex-wrap:wrap;gap:8px">${PENS.map(([col, nm]) => `<button data-act="bdPen" data-v="${col}" aria-label="Pen ${nm}" aria-pressed="${!BD.erase && BD.color === col}" style="width:38px;height:38px;border-radius:99px;background:${col};border:${!BD.erase && BD.color === col ? '3px solid #FFB020' : '2px solid #fff'};box-shadow:0 0 0 1px var(--line)"></button>`).join('')}
@@ -862,7 +871,6 @@
         <div class="grid2"><button class="btn o" style="font-size:13px;padding:10px" data-act="bdUndo">Buat asal</button><button class="btn o" style="font-size:13px;padding:10px" data-act="bdPick">Soalan</button></div>
         <button class="btn o" style="border-color:#B42318;color:#B42318" data-act="bdClear">Kosongkan papan halaman ${BD.page}</button>
         ${pages > 1 ? '<button class="lnk" style="color:#B42318;align-self:center" data-act="bdClearAll">Kosongkan semua halaman</button>' : ''}`;
-      if (BD.picker) h += `<div class="card" style="gap:8px"><h2>Papar soalan pada papan</h2><select class="inp" id="bdCh">${CH.map((x) => `<option value="${CHK(x)}">T${x.form} Bab ${x.n} · ${esc(x.name)}</option>`).join('')}</select><button class="btn" data-act="bdQ">Papar soalan rawak</button></div>`;
     }
     if (!T && (ADMIN || c.live)) h += `<span class="mut sm center">${ADMIN ? 'Mod pantau admin: anda melihat papan tanpa mengganggu kelas.' : 'Anda sedang melihat papan guru secara langsung.'}</span>`;
 
@@ -957,6 +965,23 @@
     if (r === 'papan' && BD && canWatch() && !BD.solo) trTick = setInterval(showPresence, 15000);
   }
   let lastRoute = '';
+  /* Butang back: tutup lapisan (chat, skrin penuh, tetapan...) satu demi satu sebelum kembali ke halaman sebelumnya */
+  const LAYERS = [];
+  let navI = (history.state && history.state.i) || 1;
+  if (!history.state || !history.state.i) history.replaceState({ i: navI }, '', location.href);
+  function layerOpen(name, close) { if (LAYERS.some((l) => l.name === name)) return; LAYERS.push({ name, close }); history.pushState({ i: navI, layer: name }, '', location.href); }
+  function layerClose(name) {
+    const k = LAYERS.findIndex((l) => l.name === name); if (k < 0) return false;
+    if (k === LAYERS.length - 1) { history.back(); return true; }
+    LAYERS.splice(k, 1)[0].close(); return true;
+  }
+  function layerToggle(name, open, apply) { if (open) { apply(true); layerOpen(name, () => apply(false)); } else if (!layerClose(name)) apply(false); }
+  window.addEventListener('popstate', (e) => {
+    if (e.state && e.state.i) navI = e.state.i;
+    if (LAYERS.length) { const want = e.state && e.state.layer; while (LAYERS.length && LAYERS[LAYERS.length - 1].name !== want) LAYERS.pop().close(); }
+  });
+  window.addEventListener('hashchange', () => { if (!history.state || !history.state.i) { navI += 1; history.replaceState({ i: navI }, '', location.href); } LAYERS.length = 0; });
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && BD && BD.full) layerClose('full'); });
   window.addEventListener('hashchange', () => { const k = location.hash; if (k !== lastRoute) { lastRoute = k; if (!/^#\/papan/.test(k)) boardClose(); if (!/^#\/(papan|admin\/kelas)/.test(k)) schedStop(); if (!/^#\/daftar/.test(k)) V._df = null; homeEdit = false; render(); window.scrollTo(0, 0); } });
 
   /* ---------------- tindakan ---------------- */
@@ -974,7 +999,7 @@
       V._df = null; homeForm = P.form; save(true); location.hash = '#/'; render(); toast('Profil disimpan');
     },
     homeForm: (d) => { homeForm = +d.v; homeEdit = false; render(); },
-    homeEdit: () => { homeEdit = !homeEdit; if (!homeEdit) save(); render(); },
+    homeEdit: () => { layerToggle('homeEdit', !homeEdit, (v) => { homeEdit = v; if (!v) save(); render(); }); },
     toggleTaught: (d) => { const T = P.taught[d.f] || (P.taught[d.f] = []), n = +d.v, i = T.indexOf(n); if (i >= 0) T.splice(i, 1); else T.push(n); T.sort((a, b) => a - b); render(); },
     start: (d) => srcStart(d.src),
     quit: () => { SES = null; },
@@ -1036,16 +1061,19 @@
     bdClear: () => { if (!confirm('Kosongkan papan halaman ' + BD.page + '?')) return; const col = FB.db.collection('am_classes').doc(BD.code).collection('strokes'); Object.keys(BD.strokes).filter((k) => (BD.strokes[k].p || 1) === BD.page).forEach((k) => { delete BD.strokes[k]; col.doc(k).delete().catch(() => {}); }); drawBoard(); },
     bdPage: (d) => { const np = Math.max(1, BD.page + +d.v); FB.db.collection('am_classes').doc(BD.code).update({ page: np }).catch(() => toast('Tidak dapat menukar halaman.')); BD.page = np; render(); },
     bdFull: () => {
-      BD.full = !BD.full;
-      try { if (BD.full && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); else if (!BD.full && document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch (e) {}
-      render(); window.scrollTo(0, 0);
+      layerToggle('full', !BD.full, (v) => {
+        if (!BD) return; BD.full = v;
+        try { if (v && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); else if (!v && document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch (e) {}
+        render(); window.scrollTo(0, 0);
+      });
     },
+    goBack: (d) => { if (navI > 1) history.go(-(LAYERS.length + 1)); else location.hash = d.v; },
     vcJoin: () => { vcJoin(); },
     vcLeave: () => { vcLeave(); toast('Anda keluar daripada suara kelas.'); },
     vcMute: () => { if (VC) vcSetMute(!VC.mute); },
     vcTap: () => { if (!VC) return; VC.needTap = false; Object.values(VC.peers).forEach((p) => p.audio && p.audio.play().catch(() => {})); if (actx) actx.resume().catch(() => {}); voiceShow(); },
     vcMuteAll: () => { FB.db.collection('am_classes').doc(BD.code).update({ muteAt: Date.now() }).then(() => toast('Semua murid dibisukan.')).catch(() => toast('Tidak dapat membisukan. Tampal peraturan Firestore terkini.')); },
-    bdChat: () => { BD.chatOpen = !BD.chatOpen; BD.chatScrolled = false; render(); if (BD.chatOpen) { const i = document.getElementById('bdMsg'); if (i && window.innerWidth >= 1000) i.focus(); } },
+    bdChat: () => { layerToggle('chat', !BD.chatOpen, (v) => { if (!BD) return; BD.chatOpen = v; BD.chatScrolled = false; render(); }); if (BD.chatOpen) { const i = document.getElementById('bdMsg'); if (i && window.innerWidth >= 1000) i.focus(); } },
     bdSend: () => {
       const i = document.getElementById('bdMsg'); const text = (i.value || '').trim().slice(0, 500); if (!text) return;
       if (BD.lastSend && Date.now() - BD.lastSend < 1500) { toast('Tunggu sebentar sebelum menghantar lagi.'); return; }
@@ -1056,9 +1084,9 @@
       i.focus();
     },
     bdDelMsg: (d) => { if (!confirm('Padam mesej ini?')) return; FB.db.collection('am_classes').doc(BD.code).collection('chat').doc(d.v).delete().catch(() => toast('Mesej tidak dapat dipadam.')); },
-    schNew: () => { SCH.edit = 'new'; schedShow(); },
-    schEdit: (d) => { SCH.edit = d.v; schedShow(); const el = document.getElementById('schAt'); if (el) el.scrollIntoView({ block: 'center' }); },
-    schClose: () => { SCH.edit = null; schedShow(); },
+    schNew: () => { SCH.edit = 'new'; schedShow(); layerOpen('sch', () => { if (SCH) { SCH.edit = null; schedShow(); } }); },
+    schEdit: (d) => { SCH.edit = d.v; schedShow(); layerOpen('sch', () => { if (SCH) { SCH.edit = null; schedShow(); } }); const el = document.getElementById('schAt'); if (el) el.scrollIntoView({ block: 'center' }); },
+    schClose: () => { if (!layerClose('sch')) { SCH.edit = null; schedShow(); } },
     schSave: () => {
       const v = document.getElementById('schAt').value; if (!v) { toast('Pilih tarikh dan masa kelas.'); return; }
       const at = Math.round(new Date(v).getTime()), dur = +document.getElementById('schDur').value, note = (document.getElementById('schNote').value || '').trim().slice(0, 120);
@@ -1066,7 +1094,7 @@
       let p;
       if (SCH.edit && SCH.edit !== 'new') p = schRef().doc(SCH.edit).update({ at, dur, note, by: U.uid, upd: Date.now() });
       else { if (at < Date.now() - 60000) { toast('Masa kelas sudah berlalu. Pilih masa akan datang.'); return; } const ps = []; for (let i = 0; i < n; i++) ps.push(schRef().doc().set({ at: at + i * 7 * 86400000, dur, note, status: 'aktif', by: U.uid, upd: Date.now() })); p = Promise.all(ps); }
-      p.then(() => { SCH.edit = null; schedShow(); toast(n > 1 ? n + ' sesi kelas ditambah' : 'Jadual kelas disimpan'); }).catch(() => toast('Jadual tidak dapat disimpan. Tampal peraturan Firestore terkini.'));
+      p.then(() => { if (!layerClose('sch')) { SCH.edit = null; schedShow(); } toast(n > 1 ? n + ' sesi kelas ditambah' : 'Jadual kelas disimpan'); }).catch(() => toast('Jadual tidak dapat disimpan. Tampal peraturan Firestore terkini.'));
     },
     schCancel: (d) => {
       const x = SCH.list.find((y) => y.id === d.v); if (!x) return; const bt = x.status === 'batal';
@@ -1080,14 +1108,14 @@
     },
     bdQHide: () => { BD.qHide = !BD.qHide; render(); },
     bdSoloCopy: () => { const l = soloLink(BD.code); try { navigator.clipboard.writeText(l).then(() => toast('Pautan papan tulis disalin'), () => toast(l)); } catch (e) { toast(l); } },
-    bdQr: () => { BD.qr = !BD.qr; render(); },
+    bdQr: () => { layerToggle('qr', !BD.qr, (v) => { if (BD) { BD.qr = v; render(); } }); },
     bdFs: () => { try { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => toast('Skrin penuh tidak disokong. Tambah app ke skrin utama.')); else toast('Skrin penuh tidak disokong. Tambah app ke skrin utama.'); } catch (e) {} setTimeout(() => { const cv = document.getElementById('bd'); if (cv) cv.width = 0; drawBoard(); }, 300); },
-    bdSet: () => { BD.setOpen = !BD.setOpen; render(); },
+    bdSet: () => { layerToggle('set', !BD.setOpen, (v) => { if (BD) { BD.setOpen = v; render(); } }); },
     bdSaveSet: () => {
       let v = (document.getElementById('bdMeet').value || '').trim().toLowerCase().replace(/\?.*$/, '').replace(/\/$/, '').replace(/^(https?:\/\/)?(meet\.google\.com\/)/, 'https://$2');
       if (v && !/^https:\/\/meet\.google\.com\/[a-z0-9-]{3,40}$/.test(v)) { if (/^[a-z]{3}-[a-z]{4}-[a-z]{3}$/.test(v)) v = 'https://meet.google.com/' + v; else { toast('Pautan Meet mesti bermula https://meet.google.com/'); return; } }
       const upd = { meet: v };
-      FB.db.collection('am_classes').doc(BD.code).update(upd).then(() => { BD.setOpen = false; GU.classes = null; toast('Tetapan kelas disimpan'); render(); }).catch((e) => { if (v !== (BD.cls.meet || '')) FB.db.collection('am_classes').doc(BD.code).update({ meet: v }).then(() => toast('Pautan Meet disimpan.'), () => toast('Tidak dapat disimpan (' + ((e && e.code) || 'ralat') + '). Tampal peraturan Firestore terkini.')); else toast('Tidak dapat disimpan (' + ((e && e.code) || 'ralat') + '). Tampal peraturan Firestore terkini.'); });
+      FB.db.collection('am_classes').doc(BD.code).update(upd).then(() => { if (!layerClose('set')) { BD.setOpen = false; render(); } GU.classes = null; toast('Tetapan kelas disimpan'); }).catch((e) => { if (v !== (BD.cls.meet || '')) FB.db.collection('am_classes').doc(BD.code).update({ meet: v }).then(() => toast('Pautan Meet disimpan.'), () => toast('Tidak dapat disimpan (' + ((e && e.code) || 'ralat') + '). Tampal peraturan Firestore terkini.')); else toast('Tidak dapat disimpan (' + ((e && e.code) || 'ralat') + '). Tampal peraturan Firestore terkini.'); });
     },
     bdInvite: () => {
       const t = inviteText(BD.cls, BD.code);
@@ -1100,8 +1128,8 @@
       if (v && !/^https:\/\/meet\.google\.com\/[a-z0-9-]{3,40}$/.test(v)) { if (/^[a-z]{3}-[a-z]{4}-[a-z]{3}$/.test(v)) v = 'https://meet.google.com/' + v; else { toast('Pautan mesti bermula https://meet.google.com/'); return; } }
       FB.db.collection('am_classes').doc(BD.code).update({ meet: v }).then(() => { BD.meetEdit = false; toast(v ? 'Pautan Meet disimpan' : 'Pautan Meet dibuang'); render(); }).catch(() => toast('Pautan tidak dapat disimpan. Semak peraturan Firestore.'));
     },
-    bdPick: () => { BD.picker = !BD.picker; render(); },
-    bdQ: () => { const c = chByKey[document.getElementById('bdCh').value]; const g = AM.R.pick(c.gens); const q = htmlText(g.gen().q).slice(0, 2900); BD.picker = false; FB.db.collection('am_classes').doc(BD.code).update({ q }).catch(() => toast('Soalan tidak dapat dipapar.')); },
+    bdPick: () => { layerToggle('picker', !BD.picker, (v) => { if (BD) { BD.picker = v; render(); } }); },
+    bdQ: () => { const c = chByKey[document.getElementById('bdCh').value]; const g = AM.R.pick(c.gens); const q = htmlText(g.gen().q).slice(0, 2900); if (!layerClose('picker')) BD.picker = false; FB.db.collection('am_classes').doc(BD.code).update({ q }).catch(() => toast('Soalan tidak dapat dipapar.')); },
     bdQClear: () => { FB.db.collection('am_classes').doc(BD.code).update({ q: '' }).catch(() => {}); },
     bdEnd: () => { if (!confirm('Tamatkan kelas maya? Anda kekal di halaman kelas dan tulisan di papan akan kekal.')) return; const code = BD.code; FB.db.collection('am_classes').doc(code).update({ live: false }).then(() => { GU.classes = null; const ac = AD.classes && AD.classes.find((x) => x.id === code); if (ac) ac.live = false; toast('Kelas maya ditamatkan'); }).catch(() => toast('Gagal menamatkan kelas.')); },
     bdStart: () => { FB.db.collection('am_classes').doc(BD.code).update({ live: true, liveAt: firebase.firestore.FieldValue.serverTimestamp() }).then(() => { GU.classes = null; toast('Kelas maya bermula. Murid boleh sertai sekarang.'); }).catch(() => toast('Kelas tidak dapat dimulakan.')); },

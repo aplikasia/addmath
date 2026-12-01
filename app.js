@@ -863,7 +863,7 @@
   };
   const offTxt = (c) => (c.liveAt && !(c.next && c.next > ((c.liveAt.toMillis && c.liveAt.toMillis()) || 0))) ? 'Kelas maya telah ditamatkan' : 'Kelas maya belum bermula';
   function qWide() { return window.innerWidth >= 1000; }
-  function classScratch(c, T) { if (T || !c.q || !c.live) return ''; if (!BD.spObj || BD.spObj.q !== c.q) BD.spObj = { q: c.q, sp: { s: [], h: 240, c: '#101828', er: false } }; return `<div style="margin:0 -4px">${scratchHTML(BD.spObj)}</div>`; }
+  function classScratch(c, T) { if (!c.q || !(c.live || T || ADMIN)) return ''; if (!BD.spObj || BD.spObj.q !== c.q) BD.spObj = { q: c.q, sp: { s: [], h: 240, c: '#101828', er: false } }; return `<div style="margin:0 -4px">${scratchHTML(BD.spObj)}</div>`; }
   function qCard(c, T) {
     if (!c.q && !(T && BD.picker)) return '';
     return `<div class="card qcard" style="gap:8px">

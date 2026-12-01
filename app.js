@@ -559,10 +559,13 @@
       h += `<div class="row" style="flex-wrap:wrap;gap:8px">${PENS.map(([col, nm]) => `<button data-act="bdPen" data-v="${col}" aria-label="Pen ${nm}" aria-pressed="${!BD.erase && BD.color === col}" style="width:38px;height:38px;border-radius:99px;background:${col};border:${!BD.erase && BD.color === col ? '3px solid #FFB020' : '2px solid #fff'};box-shadow:0 0 0 1px var(--line)"></button>`).join('')}
           <button class="btn o" style="width:auto;padding:8px 10px;font-size:13px;${BD.w === 8 ? 'background:var(--pri2)' : ''}" data-act="bdWidth">${BD.w === 8 ? 'Tebal' : 'Nipis'}</button>
           <button class="btn o" style="width:auto;padding:8px 10px;font-size:13px;${BD.erase ? 'background:var(--pri);color:#fff' : ''}" data-act="bdErase" aria-pressed="${BD.erase}">Pemadam</button></div>
-        <div class="grid3"><button class="btn o" style="font-size:13px;padding:10px" data-act="bdUndo">Buat asal</button><button class="btn o" style="font-size:13px;padding:10px" data-act="bdClear">Kosongkan</button><button class="btn o" style="font-size:13px;padding:10px" data-act="bdPick">Soalan</button></div>`;
+        <div class="grid2"><button class="btn o" style="font-size:13px;padding:10px" data-act="bdUndo">Buat asal</button><button class="btn o" style="font-size:13px;padding:10px" data-act="bdPick">Soalan</button></div>
+        <button class="btn o" style="border-color:#B42318;color:#B42318" data-act="bdClear">Kosongkan papan halaman ${BD.page}</button>
+        ${pages > 1 ? '<button class="lnk" style="color:#B42318;align-self:center" data-act="bdClearAll">Kosongkan semua halaman</button>' : ''}`;
       if (BD.picker) h += `<div class="card" style="gap:8px"><h2>Papar soalan pada papan</h2><select class="inp" id="bdCh">${CH.map((x) => `<option value="${CHK(x)}">T${x.form} Bab ${x.n} · ${esc(x.name)}</option>`).join('')}</select><button class="btn" data-act="bdQ">Papar soalan rawak</button></div>`;
       h += c.live ? `<button class="btn" style="background:#B42318" data-act="bdEnd">Tamat kelas maya</button>` : `<button class="btn g" data-act="bdStart">Mula semula kelas maya</button>`;
-    } else h += `<span class="mut sm center">${ADMIN && !T ? 'Mod pantau admin: anda melihat papan tanpa mengganggu kelas.' : 'Anda sedang melihat papan guru secara langsung.'}</span>`;
+    } else if (ADMIN) h += c.live ? `<button class="btn" style="background:#B42318" data-act="bdEnd">Tamatkan kelas maya</button>` : '';
+    if (!T) h += `<span class="mut sm center">${ADMIN && !T ? 'Mod pantau admin: anda melihat papan tanpa mengganggu kelas.' : 'Anda sedang melihat papan guru secara langsung.'}</span>`;
     if (canWatch()) h += '<div class="card" id="bdPres" style="gap:8px"><span class="mut sm">Memuat senarai hadir…</span></div>';
     return h + '</div>' + (T ? '' : nav(''));
   };
@@ -724,12 +727,13 @@
     bdWidth: () => { BD.w = BD.w === 8 ? 4 : 8; render(); },
     bdErase: () => { BD.erase = !BD.erase; render(); },
     bdUndo: () => { const mine = Object.keys(BD.strokes).filter((k) => (BD.strokes[k].p || 1) === BD.page).sort((a, b) => (BD.strokes[b].t || 0) - (BD.strokes[a].t || 0)); if (!mine.length) return; const id = mine[0]; delete BD.strokes[id]; drawBoard(); FB.db.collection('am_classes').doc(BD.code).collection('strokes').doc(id).delete().catch(() => {}); },
-    bdClear: () => { if (!confirm('Kosongkan halaman ' + BD.page + '?')) return; const col = FB.db.collection('am_classes').doc(BD.code).collection('strokes'); Object.keys(BD.strokes).filter((k) => (BD.strokes[k].p || 1) === BD.page).forEach((k) => { delete BD.strokes[k]; col.doc(k).delete().catch(() => {}); }); drawBoard(); },
+    bdClearAll: () => { if (!confirm('Kosongkan SEMUA halaman papan?')) return; const col = FB.db.collection('am_classes').doc(BD.code).collection('strokes'); Object.keys(BD.strokes).forEach((k) => { delete BD.strokes[k]; col.doc(k).delete().catch(() => {}); }); drawBoard(); },
+    bdClear: () => { if (!confirm('Kosongkan papan halaman ' + BD.page + '?')) return; const col = FB.db.collection('am_classes').doc(BD.code).collection('strokes'); Object.keys(BD.strokes).filter((k) => (BD.strokes[k].p || 1) === BD.page).forEach((k) => { delete BD.strokes[k]; col.doc(k).delete().catch(() => {}); }); drawBoard(); },
     bdPage: (d) => { const np = Math.max(1, BD.page + +d.v); FB.db.collection('am_classes').doc(BD.code).update({ page: np }).catch(() => toast('Tidak dapat menukar halaman.')); BD.page = np; render(); },
     bdPick: () => { BD.picker = !BD.picker; render(); },
     bdQ: () => { const c = chByKey[document.getElementById('bdCh').value]; const g = AM.R.pick(c.gens); const q = htmlText(g.gen().q).slice(0, 2900); BD.picker = false; FB.db.collection('am_classes').doc(BD.code).update({ q }).catch(() => toast('Soalan tidak dapat dipapar.')); },
     bdQClear: () => { FB.db.collection('am_classes').doc(BD.code).update({ q: '' }).catch(() => {}); },
-    bdEnd: () => { if (!confirm('Tamatkan kelas maya? Tulisan di papan akan kekal.')) return; const code = BD.code; FB.db.collection('am_classes').doc(code).update({ live: false }).then(() => { GU.classes = null; location.hash = '#/guru/' + code; }).catch(() => toast('Gagal menamatkan kelas.')); },
+    bdEnd: () => { if (!confirm('Tamatkan kelas maya? Tulisan di papan akan kekal.')) return; const code = BD.code, teach = isTeach(); FB.db.collection('am_classes').doc(code).update({ live: false }).then(() => { GU.classes = null; const ac = AD.classes && AD.classes.find((x) => x.id === code); if (ac) ac.live = false; location.hash = teach ? '#/guru/' + code : '#/admin'; }).catch(() => toast('Gagal menamatkan kelas.')); },
     bdStart: () => { FB.db.collection('am_classes').doc(BD.code).update({ live: true, liveAt: firebase.firestore.FieldValue.serverTimestamp() }).catch(() => {}); },
     adSaveUser: (d) => {
       const u = AD.users.find((x) => x.id === d.v); if (!u) return;

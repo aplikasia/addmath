@@ -69,6 +69,20 @@ service cloud.firestore {
           && request.resource.data.role in ['guru', 'murid', 'admin'];
         allow delete: if signedIn() && (request.auth.uid == uid || isAdmin());
       }
+      // Chat kelas maya: disimpan; guru kelas dan admin boleh memadam mana-mana mesej
+      match /chat/{id} {
+        allow read: if signedIn() && (isAdmin() || clsTeacher(code) || clsMember(code));
+        allow create: if signedIn() && (isAdmin() || clsTeacher(code) || clsMember(code))
+          && request.resource.data.keys().hasOnly(['uid', 'name', 'role', 'text', 't'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.name is string && request.resource.data.name.size() <= 60
+          && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 500
+          && request.resource.data.t == request.time
+          && (request.resource.data.role == 'murid'
+            || (request.resource.data.role == 'guru' && clsTeacher(code))
+            || (request.resource.data.role == 'admin' && isAdmin()));
+        allow delete: if signedIn() && (isAdmin() || clsTeacher(code) || resource.data.uid == request.auth.uid);
+      }
       // Papan putih kelas maya: guru menulis, ahli kelas membaca
       match /strokes/{id} {
         allow read: if signedIn() && (isAdmin() || clsTeacher(code) || clsMember(code));

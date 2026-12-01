@@ -152,3 +152,12 @@ svg text{font-family:inherit}
 .solo-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .solo-nm{font-weight:800;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px;display:flex;align-items:center}
 .solo-q{background:var(--pri2);border-radius:10px;padding:6px 10px;font-size:14px;white-space:pre-line;max-height:66px;overflow:auto}
+.chat-badge{display:inline-block;min-width:18px;padding:0 5px;margin-left:4px;border-radius:99px;background:#D92D20;color:#fff;font-size:11px;line-height:18px;text-align:center}
+.chatbox{gap:8px;order:0!important}
+.chat-list{display:flex;flex-direction:column;gap:8px;overflow-y:auto;height:340px;padding:4px 2px;border-top:1px solid #EEF0F5;border-bottom:1px solid #EEF0F5}
+.msg{align-self:flex-start;max-width:88%;background:#F2F4F7;border-radius:12px 12px 12px 4px;padding:6px 10px}
+.msg.me{align-self:flex-end;background:var(--pri2);border-radius:12px 12px 4px 12px}
+.msg-h{display:flex;align-items:center;gap:6px;font-size:11px}
+.msg-t{font-size:14px;white-space:pre-wrap;word-break:break-word}
+.msg-x{border:0;background:none;color:#98A2B3;font-size:16px;line-height:1;padding:0 2px;margin-left:auto;cursor:pointer}
+@media (max-width:999px){.chatbox{position:fixed;left:0;right:0;bottom:0;z-index:40;border-radius:16px 16px 0 0;box-shadow:0 -6px 24px rgba(16,24,40,.18);padding-bottom:calc(12px + env(safe-area-inset-bottom));max-width:860px;margin:0 auto}.chat-list{height:42vh}}

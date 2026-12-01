@@ -27,27 +27,40 @@ service cloud.firestore {
         (request.auth.uid == uid && request.resource.data.get('teacher', false) == resource.data.get('teacher', false))
         || (isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['teacher'])));
     }
+    function clsTeacher(code) { return get(/databases/$(database)/documents/am_classes/$(code)).data.teacher == request.auth.uid; }
+    function clsMember(code) { return exists(/databases/$(database)/documents/am_classes/$(code)/members/$(request.auth.uid)); }
+    // Kelas: dicipta, diedit dan dipadam oleh admin. Guru kelas hanya boleh mengawal kelas maya.
     match /am_classes/{code} {
       allow get: if signedIn();
       allow list: if signedIn() && (resource.data.teacher == request.auth.uid || isAdmin());
-      allow create: if signedIn() && code.matches('^[A-Z0-9]{6}$')
-        && request.resource.data.keys().hasOnly(['teacher', 'name', 'createdAt'])
-        && request.resource.data.teacher == request.auth.uid
-        && get(/databases/$(database)/documents/am_users/$(request.auth.uid)).data.teacher == true
+      allow create: if isAdmin() && code.matches('^[A-Z0-9]{6}$')
+        && request.resource.data.keys().hasOnly(['teacher', 'name', 'createdAt', 'live', 'liveAt', 'q', 'page'])
+        && request.resource.data.teacher is string
         && request.resource.data.name is string && request.resource.data.name.size() <= 60;
-      allow update: if signedIn() && resource.data.teacher == request.auth.uid
-        && request.resource.data.teacher == request.auth.uid
-        && request.resource.data.keys().hasOnly(['teacher', 'name', 'createdAt']);
-      allow delete: if signedIn() && resource.data.teacher == request.auth.uid;
+      allow update: if signedIn() && (
+        (isAdmin() && request.resource.data.keys().hasOnly(['teacher', 'name', 'createdAt', 'live', 'liveAt', 'q', 'page'])
+          && request.resource.data.name is string && request.resource.data.name.size() <= 60)
+        || (resource.data.teacher == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['live', 'liveAt', 'q', 'page'])
+          && (!('q' in request.resource.data) || (request.resource.data.q is string && request.resource.data.q.size() <= 3000))));
+      allow delete: if isAdmin();
       match /members/{uid} {
-        allow read: if signedIn() && (request.auth.uid == uid || isAdmin()
-          || get(/databases/$(database)/documents/am_classes/$(code)).data.teacher == request.auth.uid);
+        allow read: if signedIn() && (request.auth.uid == uid || isAdmin() || clsTeacher(code));
         allow create, update: if signedIn() && request.auth.uid == uid
           && exists(/databases/$(database)/documents/am_classes/$(code))
           && request.resource.data.keys().hasOnly(['name', 'form', 'ch', 'weak', 'updatedAt'])
           && request.resource.data.name is string && request.resource.data.name.size() <= 60;
-        allow delete: if signedIn() && (request.auth.uid == uid
-          || get(/databases/$(database)/documents/am_classes/$(code)).data.teacher == request.auth.uid);
+        allow delete: if signedIn() && (request.auth.uid == uid || isAdmin() || clsTeacher(code));
+      }
+      // Papan putih kelas maya: guru menulis, ahli kelas membaca
+      match /strokes/{id} {
+        allow read: if signedIn() && (isAdmin() || clsTeacher(code) || clsMember(code));
+        allow create: if signedIn() && (isAdmin() || clsTeacher(code))
+          && request.resource.data.keys().hasOnly(['pts', 'c', 'w', 'p', 't'])
+          && request.resource.data.pts is string && request.resource.data.pts.size() <= 20000
+          && request.resource.data.c is string && request.resource.data.c.size() <= 9
+          && request.resource.data.w is int && request.resource.data.p is int;
+        allow delete: if signedIn() && (isAdmin() || clsTeacher(code));
       }
     }
   }

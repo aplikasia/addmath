@@ -208,6 +208,7 @@
     };
     let h = `<div class="top" style="padding-top:20px"><div style="flex:1"><div class="mut" style="font-size:13px">${greet},</div><h1 style="font-size:22px">${esc(P.name || 'Pelajar')}</h1><div class="mut sm" style="font-weight:600">${P.teacher ? 'Akaun guru' : P.form === 4 ? 'Tingkatan 4' : 'Tingkatan 5 · calon SPM'}</div></div><span class="streak">${IC.fire}${streakN()} hari</span></div>
     <div class="wrap">
+      ${MYCLS && MYCLS.live ? `<a class="ch" href="#/papan/${esc(MYCLS.id)}" style="background:var(--ok2);border:1.5px solid var(--ok)"><span class="num" style="background:var(--ok);color:#fff">●</span><span class="nm"><b>Kelas maya sedang berlangsung</b><span class="sm" style="color:var(--ok)">${esc(MYCLS.name || '')} · tekan untuk sertai</span></span>${IC.go}</a>` : ''}
       ${P.teacher ? `<a class="ch" href="#/guru" style="background:var(--pri2);border:1.5px solid var(--pri)"><span class="num" style="background:var(--pri);color:#fff">${IC.user}</span><span class="nm"><b>Papan pemuka guru</b><span class="mut sm">Kelas, kod kelas dan kemajuan murid</span></span>${IC.go}</a>` : ''}
       <div class="hero"><span class="k">LATIHAN HARI INI</span><b>10 soalan · kira-kira 15 minit</b>
         <div class="row" style="flex-wrap:wrap;gap:8px"><span class="chip">${d.rev.length ? '6 soalan bab semasa' : 'bab yang sudah diajar'}</span>${d.rev.length ? '<span class="chip">4 soalan ulang kaji T4</span>' : ''}</div>
@@ -369,7 +370,7 @@
   V.akaun = () => `${top('Akaun', esc(P.name || 'Pelajar'), '')}
     <div class="wrap">
       <div class="card"><div class="row sp"><span><b>${P.teacher ? 'Guru' : 'Murid'} · ${P.form === 4 ? 'Tingkatan 4' : 'Tingkatan 5'}</b><br><span class="mut sm">${LOCAL ? 'Tanpa akaun · disimpan dalam peranti ini' : esc(U.email || '')}</span></span><a class="btn o" style="width:auto;padding:8px 12px;font-size:13px" href="#/daftar/ubah">Ubah</a></div></div>
-      ${P.teacher ? '' : `<div class="card"><h2>Kelas</h2>`}${P.teacher ? '' : LOCAL ? '<span class="mut">Log masuk dengan Google untuk menyertai kelas guru.</span>' : P.classCode ? `<span class="mut">Anda dalam kelas <b>${esc(P.classCode)}</b>. Guru anda boleh melihat ringkasan kemajuan anda.</span><button class="btn o" data-act="leaveClass">Keluar kelas</button>` : `<span class="mut">Masukkan kod kelas daripada guru anda.</span><div class="row"><input class="inp" id="clsCode" maxlength="6" placeholder="Contoh: K7Q2MX" style="text-transform:uppercase"><button class="btn" style="width:auto" data-act="joinClass">Sertai</button></div>`}${P.teacher ? '' : '</div>'}
+      ${P.teacher ? '' : `<div class="card"><h2>Kelas</h2>`}${P.teacher ? '' : LOCAL ? '<span class="mut">Log masuk dengan Google untuk menyertai kelas guru.</span>' : P.classCode ? `<span class="mut">Anda dalam kelas <b>${esc(P.classCode)}</b>. Guru anda boleh melihat ringkasan kemajuan anda.</span><a class="btn" href="#/papan/${esc(P.classCode)}">Buka papan kelas maya</a><button class="btn o" data-act="leaveClass">Keluar kelas</button>` : `<span class="mut">Masukkan kod kelas daripada guru anda.</span><div class="row"><input class="inp" id="clsCode" maxlength="6" placeholder="Contoh: K7Q2MX" style="text-transform:uppercase"><button class="btn" style="width:auto" data-act="joinClass">Sertai</button></div>`}${P.teacher ? '' : '</div>'}
       ${ADMIN ? '<div class="card" style="border:2px solid var(--pri)"><h2>Admin</h2><span class="mut">Statistik pengguna, senarai murid dan semua kelas.</span><a class="btn" href="#/admin">Panel admin</a></div>' : ''}
       ${LOCAL ? '' : P.teacher ? `<div class="card"><h2>Guru</h2><span class="mut">Cipta kelas dan lihat kemajuan murid anda.</span><a class="btn" href="#/guru">Papan pemuka guru</a></div>` : `<div class="card"><h2>Anda seorang guru?</h2><span class="mut">Akaun guru diberi oleh admin. Hantar ID pengguna anda (di bawah) kepada admin untuk dijadikan akaun guru.</span></div>`}
       ${LOCAL ? '<button class="btn" data-act="google">Log masuk dengan Google</button>' : '<button class="btn o" data-act="logout">Log keluar</button>'}
@@ -378,10 +379,12 @@
     </div>` + nav('akaun');
 
   let GU = { classes: null, open: null, members: null };
-  V.guru = () => {
+  V.guru = (cid) => {
     if (LOCAL || !FB) return `${top('Guru', 'Papan pemuka guru', '#/akaun')}<div class="wrap"><span class="mut">Log masuk dengan Google untuk menggunakan papan pemuka guru.</span></div>` + nav('akaun');
     if (!P.teacher && !ADMIN) return `${top('Guru', 'Papan pemuka guru', '#/akaun')}<div class="wrap"><span class="mut">Papan pemuka ini untuk akaun guru. Akaun guru diberi oleh admin.</span></div>` + nav('akaun');
     if (!GU.classes) { loadClasses(); return `${top('Guru', 'Papan pemuka guru', '#/akaun')}<div class="spin"></div>` + nav('akaun'); }
+    if (cid && (!GU.open || GU.open.id !== cid)) { const c0 = GU.classes.find((c) => c.id === cid); if (!c0) return V.notfound(); openClass(cid); }
+    if (!cid) GU.open = null;
     if (GU.open) {
       const m = GU.members;
       if (!m) return `${top('Kelas ' + esc(GU.open.id), esc(GU.open.name), '#/guru')}<div class="spin"></div>` + nav('akaun');
@@ -392,21 +395,22 @@
       const need = m.slice().sort((a, b) => tot(a) - tot(b)).slice(0, 5);
       return `${top('Kelas · kod ' + esc(GU.open.id), esc(GU.open.name), '#/guru')}
       <div class="wrap"><div class="card"><span class="mut">Kongsi kod <b style="font-size:18px;color:var(--ink);letter-spacing:.1em">${esc(GU.open.id)}</b> kepada murid. Mereka masukkan kod ini di Akaun → Kelas.</span></div>
+        <a class="btn ${GU.open.live ? 'g' : ''}" href="#/papan/${esc(GU.open.id)}">${GU.open.live ? 'Sambung kelas maya (sedang berlangsung)' : 'Mula kelas maya'}</a>
         <div class="grid2"><div class="card" style="gap:2px"><b style="font-size:20px">${m.length}</b><span class="mut sm">murid</span></div><div class="card" style="gap:2px"><b style="font-size:20px">${m.length ? Math.round(m.reduce((a, x) => a + tot(x), 0) / m.length) : 0}%</b><span class="mut sm">purata penguasaan</span></div></div>
         ${keys.length ? `<div class="card"><div class="row sp"><h2>Peta haba bab</h2><span class="mut sm">purata penguasaan</span></div>${keys.map((k) => `<div class="heat"><span style="width:40px;font-weight:700;color:var(--mut)">T${k.replace('-', '·')}</span><span style="flex:1;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(chByKey[k] ? chByKey[k].name : k)}</span><span class="c" style="${col(avg(k))}">${Math.round(avg(k))}%</span></div>`).join('')}</div>` : ''}
         <div class="card"><h2>Perlu perhatian</h2>${need.length ? need.map((x) => `<div class="row"><span class="num" style="width:34px;height:34px;border-radius:99px;background:var(--pri2);color:var(--pri);font-weight:800;font-size:13px;display:flex;align-items:center;justify-content:center">${esc((x.name || '?').slice(0, 2).toUpperCase())}</span><span style="flex:1"><b style="font-size:13px">${esc(x.name)}</b> <span class="mut sm">T${x.form} · ${Math.round(tot(x))}%</span><br><span class="mut sm">${(x.weak || []).length ? 'Lemah: ' + esc(x.weak.slice(0, 2).join(', ')) : 'Belum cukup data'}</span></span></div>`).join('') : '<span class="mut">Belum ada murid menyertai kelas ini.</span>'}</div>
         <button class="btn o" data-act="guruRefresh">Muat semula</button></div>` + nav('akaun');
     }
     return `${top('Guru', 'Papan pemuka guru', '#/akaun')}
-    <div class="wrap"><div class="card"><h2>Cipta kelas baharu</h2><div class="row"><input class="inp" id="clsName" maxlength="40" placeholder="Contoh: 5 Sains 1"><button class="btn" style="width:auto" data-act="makeClass">Cipta</button></div></div>
-      <div class="h2">Kelas saya</div>${GU.classes.length ? GU.classes.map((c) => `<button class="ch" data-act="openClass" data-v="${esc(c.id)}"><span class="num">${esc(c.id.slice(0, 2))}</span><span class="nm"><b>${esc(c.name)}</b><span class="mut sm">Kod ${esc(c.id)}</span></span>${IC.go}</button>`).join('') : '<span class="mut">Belum ada kelas.</span>'}</div>` + nav('akaun');
+    <div class="wrap"><span class="mut">Kelas dicipta dan ditetapkan oleh admin. Hubungi admin jika anda perlukan kelas baharu.</span>
+      <div class="h2">${ADMIN ? 'Semua kelas' : 'Kelas saya'}</div>${GU.classes.length ? GU.classes.map((c) => `<a class="ch" href="#/guru/${esc(c.id)}"><span class="num">${esc(c.id.slice(0, 2))}</span><span class="nm"><b>${esc(c.name)}</b><span class="mut sm">Kod ${esc(c.id)}${c.live ? ' · <b style="color:var(--ok)">kelas maya berlangsung</b>' : ''}</span></span>${IC.go}</a>`).join('') : '<span class="mut">Belum ada kelas ditetapkan kepada anda.</span>'}</div>` + nav('akaun');
   };
   function loadClasses() {
-    FB.db.collection('am_classes').where('teacher', '==', U.uid).get().then((s) => { GU.classes = s.docs.map((d) => Object.assign({ id: d.id }, d.data())); render(); }).catch(() => { GU.classes = []; toast('Kelas tidak dapat dimuat. Semak sambungan.'); render(); });
+    (ADMIN ? FB.db.collection('am_classes') : FB.db.collection('am_classes').where('teacher', '==', U.uid)).get().then((s) => { GU.classes = s.docs.map((d) => Object.assign({ id: d.id }, d.data())); render(); }).catch(() => { GU.classes = []; toast('Kelas tidak dapat dimuat. Semak sambungan.'); render(); });
   }
   function openClass(id) {
-    GU.open = GU.classes.find((c) => c.id === id); GU.members = null; render();
-    FB.db.collection('am_classes').doc(id).collection('members').get().then((s) => { GU.members = s.docs.map((d) => d.data()); render(); }).catch(() => { GU.members = []; toast('Senarai murid tidak dapat dimuat.'); render(); });
+    GU.open = GU.classes.find((c) => c.id === id); GU.members = null;
+    FB.db.collection('am_classes').doc(id).collection('members').get().then((s) => { if (!GU.open || GU.open.id !== id) return; GU.members = s.docs.map((d) => d.data()); render(); }).catch(() => { GU.members = []; toast('Senarai murid tidak dapat dimuat.'); render(); });
   }
 
   let AD = { users: null, classes: null, q: '' };
@@ -425,9 +429,10 @@
       render();
     }).catch(() => { AD.users = []; AD.classes = []; toast('Data admin tidak dapat dimuat. Semak peraturan Firestore.'); render(); });
   }
-  V.admin = (uid) => {
+  V.admin = (uid, sub) => {
     if (!ADMIN) return `${top('Admin', 'Panel admin', '#/akaun')}<div class="wrap"><span class="mut">Akaun ini bukan admin.</span></div>` + nav('akaun');
     if (!AD.users) { loadAdmin(); return `${top('Admin', 'Panel admin', '#/akaun')}<div class="spin"></div>` + nav('akaun'); }
+    if (uid === 'kelas') return V.adminClass(sub);
     if (uid) {
       const u = AD.users.find((x) => x.id === uid); if (!u) return V.notfound();
       const st = uStat(u);
@@ -444,12 +449,127 @@
     return `${top('Admin', 'Panel admin', '#/akaun')}
     <div class="wrap">
       <div class="grid2">${[['Jumlah pengguna', U0.length], ['Aktif 7 hari', U0.filter((u) => tsMs(u.updatedAt) > wk).length], ['Guru / murid', U0.filter((u) => u.teacher).length + ' / ' + U0.filter((u) => !u.teacher).length], ['Soalan dijawab', totalAns]].map(([k, v]) => `<div class="card" style="gap:2px"><b style="font-size:20px">${v}</b><span class="mut sm">${k}</span></div>`).join('')}</div>
-      <div class="card" style="gap:4px"><h2>Kelas (${AD.classes.length})</h2>${AD.classes.length ? AD.classes.map((c) => `<button class="rel" data-act="adClass" data-v="${esc(c.id)}"><span class="tag t2">${esc(c.id)}</span><span style="flex:1"><b style="font-size:13px">${esc(c.name)}</b><br><span class="mut sm">Guru: ${esc(uname(c.teacher))}</span></span>${IC.go}</button>`).join('') : '<span class="mut">Belum ada kelas.</span>'}</div>
+      <div class="card" style="gap:4px"><div class="row sp"><h2>Kelas (${AD.classes.length})</h2><a class="btn" style="width:auto;padding:8px 12px;font-size:13px" href="#/admin/kelas/baru">+ Cipta kelas</a></div>${AD.classes.length ? AD.classes.map((c) => `<a class="rel" href="#/admin/kelas/${esc(c.id)}"><span class="tag t2">${esc(c.id)}</span><span style="flex:1"><b style="font-size:13px">${esc(c.name)}</b><br><span class="mut sm">Guru: ${esc(c.teacher ? uname(c.teacher) : 'belum ditetapkan')}${c.live ? ' · kelas maya berlangsung' : ''}</span></span>${IC.go}</a>`).join('') : '<span class="mut">Belum ada kelas.</span>'}</div>
       <div class="row sp"><span class="h2">Pengguna (${list.length})</span><button class="lnk" data-act="adReload">Muat semula</button></div>
       <input class="inp" id="adQ" placeholder="Cari nama" value="${esc(AD.q)}" aria-label="Cari nama pengguna">
       ${list.slice(0, 200).map((u) => { const st = uStat(u); return `<a class="ch" href="#/admin/${esc(u.id)}" style="padding:10px 12px"><span class="num">${esc(String(u.name || '?').slice(0, 2).toUpperCase())}</span><span class="nm"><b>${esc(u.name || '(tiada nama)')}</b><span class="mut sm">${u.teacher ? '<b style="color:var(--pri)">Guru</b> · ' : ''}T${u.form || '-'} · ${st.ans} soalan · aktif ${fmtD(tsMs(u.updatedAt))}</span></span><span class="tag ${st.pct >= 70 ? 'tpC' : st.pct >= 40 ? 'tpB' : 'tpA'}">${Math.round(st.pct)}%</span></a>`; }).join('')}
     </div>` + nav('akaun');
   };
+
+  V.adminClass = (id) => {
+    const isNew = id === 'baru', c = isNew ? { name: '', teacher: '' } : AD.classes.find((x) => x.id === id);
+    if (!c) return V.notfound();
+    const teachers = AD.users.filter((u) => u.teacher);
+    return `${top('Admin · kelas', isNew ? 'Cipta kelas' : esc(c.name), '#/admin')}
+    <div class="wrap">
+      ${isNew ? '' : `<div class="card"><span class="mut">Kod kelas <b style="font-size:18px;color:var(--ink);letter-spacing:.1em">${esc(c.id)}</b>. Murid memasukkan kod ini di Akaun → Kelas.</span></div>`}
+      <label class="f">Nama kelas<input class="inp" id="kName" maxlength="40" placeholder="Contoh: 5 Sains 1" value="${esc(c.name)}"></label>
+      <label class="f">Guru kelas<select class="inp" id="kTeacher"><option value="">Pilih guru</option>${teachers.map((u) => `<option value="${esc(u.id)}" ${u.id === c.teacher ? 'selected' : ''}>${esc(u.name || u.id)}</option>`).join('')}</select></label>
+      ${teachers.length ? '' : '<div class="tip" style="padding:10px 12px"><span style="font-size:13px">Belum ada akaun guru. Buka senarai pengguna, tekan nama guru, kemudian Jadikan guru.</span></div>'}
+      <button class="btn" data-act="adSaveClass" data-v="${isNew ? '' : esc(c.id)}">${isNew ? 'Cipta kelas' : 'Simpan perubahan'}</button>
+      ${isNew ? '' : `<a class="btn o" href="#/guru/${esc(c.id)}">Lihat kemajuan murid</a><a class="btn o" href="#/papan/${esc(c.id)}">Buka papan kelas maya</a><button class="btn" style="background:#B42318" data-act="adDelClass" data-v="${esc(c.id)}">Padam kelas</button>`}
+    </div>` + nav('akaun');
+  };
+
+
+  /* ---------------- Kelas maya: papan putih masa nyata ---------------- */
+  const BW = 1000, BH = 750;
+  const PENS = [['#101828', 'Hitam'], ['#2F48C4', 'Biru'], ['#D92D20', 'Merah'], ['#0B6B43', 'Hijau']];
+  let BD = null, MYCLS = null, myClsUnsub = null;
+  const htmlText = (h) => String(h).replace(/<span class="fr"><span>(.*?)<\/span><span>(.*?)<\/span><\/span>/g, '($1)/($2)').replace(/<sup>(.*?)<\/sup>/g, '^$1').replace(/<sub>(.*?)<\/sub>/g, '_$1').replace(/<br>/g, '\n').replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+  function boardClose() { if (!BD) return; BD.unsubC && BD.unsubC(); BD.unsubS && BD.unsubS(); BD = null; }
+  function boardOpen(code) {
+    if (BD && BD.code === code) return;
+    boardClose();
+    BD = { code, cls: null, strokes: {}, page: 1, color: PENS[0][0], w: 4, erase: false, picker: false, err: '' };
+    const ref = FB.db.collection('am_classes').doc(code);
+    BD.unsubC = ref.onSnapshot((snap) => {
+      if (!BD || BD.code !== code) return;
+      if (!snap.exists) { BD.err = 'Kelas tidak dijumpai.'; render(); return; }
+      const prev = BD.cls; BD.cls = snap.data(); BD.page = BD.cls.page || 1;
+      const teach = BD.cls.teacher === U.uid || ADMIN;
+      if (!prev && teach && !BD.cls.live) ref.update({ live: true, liveAt: firebase.firestore.FieldValue.serverTimestamp(), page: BD.page }).catch(() => {});
+      if (!prev || prev.page !== BD.cls.page || prev.q !== BD.cls.q || prev.live !== BD.cls.live || prev.name !== BD.cls.name) render(); else drawBoard();
+    }, () => { if (BD) { BD.err = 'Anda tidak mempunyai akses ke papan kelas ini.'; render(); } });
+    BD.unsubS = ref.collection('strokes').onSnapshot((qs) => {
+      if (!BD || BD.code !== code) return;
+      const m = {}; qs.docs.forEach((d) => { m[d.id] = d.data(); });
+      Object.keys(BD.strokes).forEach((k) => { if (BD.strokes[k]._pend && !m[k]) m[k] = BD.strokes[k]; });
+      BD.strokes = m; drawBoard();
+    }, () => { if (BD) { BD.err = 'Papan tidak dapat dimuat. Pastikan anda ahli kelas ini.'; render(); } });
+  }
+  const isTeach = () => BD && BD.cls && (BD.cls.teacher === U.uid || ADMIN);
+  V.papan = (code) => {
+    if (LOCAL || !FB) return `${top('Kelas maya', 'Papan kelas', '#/')}<div class="wrap"><span class="mut">Log masuk dengan Google untuk menyertai kelas maya.</span></div>` + nav('');
+    boardOpen(code);
+    const back = isTeach() ? '#/guru/' + code : '#/';
+    if (BD.err) return `${top('Kelas maya', 'Papan kelas', back)}<div class="wrap"><span class="mut">${esc(BD.err)}</span></div>` + nav('');
+    if (!BD.cls) return `${top('Kelas maya', 'Papan kelas', back)}<div class="spin"></div>` + nav('');
+    const c = BD.cls, T = isTeach(), pages = Math.max(c.page || 1, ...Object.values(BD.strokes).map((x) => x.p || 1));
+    const live = c.live ? '<span class="tag t4">● Berlangsung</span>' : '<span class="tag t0">Tidak berlangsung</span>';
+    let h = `${top('Kelas maya · ' + esc(code), esc(c.name || 'Kelas'), back)}
+    <div class="wrap" style="gap:10px">
+      <div class="row sp">${live}<span class="row" style="gap:6px">${T ? `<button class="btn o" style="width:auto;padding:6px 10px;font-size:13px" data-act="bdPage" data-v="-1" ${BD.page > 1 ? '' : 'disabled'} aria-label="Halaman sebelum">‹</button>` : ''}<b style="font-size:13px">Halaman ${BD.page}${T ? ' / ' + pages : ''}</b>${T ? `<button class="btn o" style="width:auto;padding:6px 10px;font-size:13px" data-act="bdPage" data-v="1" aria-label="Halaman seterusnya">›</button>` : ''}</span></div>
+      ${!T && !c.live ? '<div class="tip" style="padding:10px 12px"><span style="font-size:13px">Guru belum memulakan kelas maya. Papan akan dikemas kini secara langsung apabila guru mula menulis.</span></div>' : ''}
+      ${c.q ? `<div class="card" style="gap:6px;border-color:#8FA0EC"><div class="row sp"><b style="font-size:13px;color:var(--pri)">Soalan</b>${T ? '<button class="lnk" data-act="bdQClear" style="padding:0">Buang</button>' : ''}</div><div class="q" style="white-space:pre-line;font-size:15px">${esc(c.q)}</div></div>` : ''}
+      <div id="bdWrap" style="position:relative;background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden;touch-action:${T ? 'none' : 'auto'}"><canvas id="bd" style="display:block;width:100%;cursor:${T ? 'crosshair' : 'default'}" aria-label="Papan putih kelas"></canvas></div>`;
+    if (T) {
+      h += `<div class="row" style="flex-wrap:wrap;gap:8px">${PENS.map(([col, nm]) => `<button data-act="bdPen" data-v="${col}" aria-label="Pen ${nm}" aria-pressed="${!BD.erase && BD.color === col}" style="width:38px;height:38px;border-radius:99px;background:${col};border:${!BD.erase && BD.color === col ? '3px solid #FFB020' : '2px solid #fff'};box-shadow:0 0 0 1px var(--line)"></button>`).join('')}
+          <button class="btn o" style="width:auto;padding:8px 10px;font-size:13px;${BD.w === 8 ? 'background:var(--pri2)' : ''}" data-act="bdWidth">${BD.w === 8 ? 'Tebal' : 'Nipis'}</button>
+          <button class="btn o" style="width:auto;padding:8px 10px;font-size:13px;${BD.erase ? 'background:var(--pri);color:#fff' : ''}" data-act="bdErase" aria-pressed="${BD.erase}">Pemadam</button></div>
+        <div class="grid3"><button class="btn o" style="font-size:13px;padding:10px" data-act="bdUndo">Buat asal</button><button class="btn o" style="font-size:13px;padding:10px" data-act="bdClear">Kosongkan</button><button class="btn o" style="font-size:13px;padding:10px" data-act="bdPick">Soalan</button></div>`;
+      if (BD.picker) h += `<div class="card" style="gap:8px"><h2>Papar soalan pada papan</h2><select class="inp" id="bdCh">${CH.map((x) => `<option value="${CHK(x)}">T${x.form} Bab ${x.n} · ${esc(x.name)}</option>`).join('')}</select><button class="btn" data-act="bdQ">Papar soalan rawak</button></div>`;
+      h += c.live ? `<button class="btn" style="background:#B42318" data-act="bdEnd">Tamat kelas maya</button>` : `<button class="btn g" data-act="bdStart">Mula semula kelas maya</button>`;
+    } else h += '<span class="mut sm center">Anda sedang melihat papan guru secara langsung.</span>';
+    return h + '</div>' + (T ? '' : nav(''));
+  };
+  function drawBoard() {
+    const cv = document.getElementById('bd'); if (!cv || !BD) return;
+    const wrap = document.getElementById('bdWrap'), cw = wrap.clientWidth, dpr = window.devicePixelRatio || 1, ch = Math.round(cw * BH / BW);
+    if (cv.width !== Math.round(cw * dpr)) { cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr); cv.style.height = ch + 'px'; }
+    const g = cv.getContext('2d'), k = (cw * dpr) / BW;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
+    g.strokeStyle = '#EEF1F6'; g.lineWidth = 1;
+    for (let x = 50; x < BW; x += 50) { g.beginPath(); g.moveTo(x * k, 0); g.lineTo(x * k, cv.height); g.stroke(); }
+    for (let y = 50; y < BH; y += 50) { g.beginPath(); g.moveTo(0, y * k); g.lineTo(cv.width, y * k); g.stroke(); }
+    const list = Object.values(BD.strokes).filter((x) => (x.p || 1) === BD.page).sort((a, b) => (a.t || 0) - (b.t || 0));
+    if (BD.cur) list.push(BD.cur);
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    list.forEach((st) => {
+      const pts = typeof st.pts === 'string' ? st.pts.split(' ').map((q) => q.split(',').map(Number)) : st.pts;
+      if (!pts.length) return;
+      g.strokeStyle = st.c; g.lineWidth = st.w * k * 1.5; g.beginPath(); g.moveTo(pts[0][0] * k, pts[0][1] * k);
+      if (pts.length === 1) g.lineTo(pts[0][0] * k + 0.1, pts[0][1] * k + 0.1);
+      for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0] * k, pts[i][1] * k);
+      g.stroke();
+    });
+  }
+  function boardMount() {
+    drawBoard();
+    const cv = document.getElementById('bd'); if (!cv || !isTeach()) return;
+    const pos = (e) => { const r = cv.getBoundingClientRect(); return [Math.round(((e.clientX - r.left) / r.width) * BW), Math.round(((e.clientY - r.top) / r.height) * BH)]; };
+    cv.addEventListener('pointerdown', (e) => { e.preventDefault(); cv.setPointerCapture(e.pointerId); BD.cur = { pts: [pos(e)], c: BD.erase ? '#FFFFFF' : BD.color, w: BD.erase ? 24 : BD.w, p: BD.page, t: Date.now() }; drawBoard(); });
+    cv.addEventListener('pointermove', (e) => { if (!BD || !BD.cur) return; const q = pos(e), l = BD.cur.pts[BD.cur.pts.length - 1]; if (Math.abs(q[0] - l[0]) + Math.abs(q[1] - l[1]) >= 3) { BD.cur.pts.push(q); drawBoard(); } });
+    const end = () => {
+      if (!BD || !BD.cur) return; const st = BD.cur; BD.cur = null;
+      const col = FB.db.collection('am_classes').doc(BD.code).collection('strokes');
+      for (let i = 0; i < st.pts.length; i += 1500) {
+        const part = st.pts.slice(Math.max(0, i - 1), i + 1500), ref = col.doc();
+        const d = { pts: part.map((q) => q[0] + ',' + q[1]).join(' '), c: st.c, w: st.w, p: st.p, t: st.t + i };
+        BD.strokes[ref.id] = Object.assign({ _pend: 1 }, d);
+        ref.set(d).catch(() => toast('Tulisan tidak dapat dihantar. Semak sambungan.'));
+      }
+      drawBoard();
+    };
+    cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+  }
+  window.addEventListener('resize', () => { if (BD) { const cv = document.getElementById('bd'); if (cv) cv.width = 0; drawBoard(); } });
+  function watchMyClass() {
+    if (myClsUnsub) { myClsUnsub(); myClsUnsub = null; } MYCLS = null;
+    if (LOCAL || !FB || !P || !P.classCode) return;
+    const code = P.classCode;
+    myClsUnsub = FB.db.collection('am_classes').doc(code).onSnapshot((s) => { const was = MYCLS && MYCLS.live; MYCLS = s.exists ? Object.assign({ id: code }, s.data()) : null; if ((MYCLS && MYCLS.live) !== was && route().r === '') render(); }, () => {});
+  }
 
   V.notfound = () => `${top('', 'Halaman tidak dijumpai', '#/')}<div class="wrap"><a class="btn" href="#/">Ke laman utama</a></div>`;
 
@@ -471,19 +591,21 @@
     else if (r === 'trial') html = a === 'run' ? V.trialRun() : V.trial();
     else if (r === 'graf') html = V.graf();
     else if (r === 'akaun') html = V.akaun();
-    else if (r === 'guru') html = V.guru();
-    else if (r === 'admin') html = V.admin(a);
+    else if (r === 'guru') html = V.guru(a);
+    else if (r === 'papan') html = V.papan(a);
+    else if (r === 'admin') html = V.admin(a, b);
     else if (r === 'daftar') html = V.daftar(true);
     else html = V.notfound();
     app.className = (r === 'latihan' || (r === 'trial' && a === 'run' && TR && !TR.done) || r === 'daftar') ? 'nonav' : '';
     app.innerHTML = html;
+    if (r === 'papan') boardMount();
     if (r === 'trial' && a === 'run' && TR && !TR.done) {
       const tick = () => { const left = Math.max(0, TR.end - Date.now()), el = document.getElementById('trT'); if (el) el.textContent = Math.floor(left / 3600000) + ':' + String(Math.floor(left / 60000) % 60).padStart(2, '0') + ':' + String(Math.floor(left / 1000) % 60).padStart(2, '0'); if (!left) { toast('Masa tamat. Kertas dihantar.'); trialSubmit(); } };
       tick(); trTick = setInterval(tick, 1000);
     }
   }
   let lastRoute = '';
-  window.addEventListener('hashchange', () => { const k = location.hash; if (k !== lastRoute) { lastRoute = k; if (!/^#\/daftar/.test(k)) V._df = null; homeEdit = false; render(); window.scrollTo(0, 0); } });
+  window.addEventListener('hashchange', () => { const k = location.hash; if (k !== lastRoute) { lastRoute = k; if (!/^#\/papan/.test(k)) boardClose(); if (!/^#\/daftar/.test(k)) V._df = null; homeEdit = false; render(); window.scrollTo(0, 0); } });
 
   /* ---------------- tindakan ---------------- */
   const ACT = {
@@ -529,24 +651,48 @@
     joinClass: () => {
       const code = (document.getElementById('clsCode').value || '').trim().toUpperCase();
       if (!/^[A-Z0-9]{6}$/.test(code)) { toast('Kod kelas mesti 6 aksara.'); return; }
-      FB.db.collection('am_classes').doc(code).get().then((s) => { if (!s.exists) { toast('Kod kelas tidak dijumpai.'); return; } P.classCode = code; save(true); render(); toast('Anda telah menyertai kelas ' + (s.data().name || code)); }).catch(() => toast('Tidak dapat menyemak kod. Cuba lagi.'));
+      FB.db.collection('am_classes').doc(code).get().then((s) => { if (!s.exists) { toast('Kod kelas tidak dijumpai.'); return; } P.classCode = code; save(true); watchMyClass(); render(); toast('Anda telah menyertai kelas ' + (s.data().name || code)); }).catch(() => toast('Tidak dapat menyemak kod. Cuba lagi.'));
     },
-    leaveClass: () => { if (!confirm('Keluar daripada kelas ini?')) return; const c = P.classCode; P.classCode = ''; save(true); FB.db.collection('am_classes').doc(c).collection('members').doc(U.uid).delete().catch(() => {}); render(); },
-    makeClass: () => {
-      const nm = (document.getElementById('clsName').value || '').trim().slice(0, 40); if (!nm) { toast('Isi nama kelas.'); return; }
-      const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let code = ''; for (let i = 0; i < 6; i++) code += A[Math.floor(Math.random() * A.length)];
-      FB.db.collection('am_classes').doc(code).set({ teacher: U.uid, name: nm, createdAt: firebase.firestore.FieldValue.serverTimestamp() }).then(() => { GU.classes = null; toast('Kelas dicipta. Kod: ' + code); render(); }).catch(() => toast('Kelas tidak dapat dicipta. Cuba lagi.'));
-    },
-    openClass: (d) => openClass(d.v),
-    guruRefresh: () => openClass(GU.open.id),
+    leaveClass: () => { if (!confirm('Keluar daripada kelas ini?')) return; const c = P.classCode; P.classCode = ''; save(true); watchMyClass(); FB.db.collection('am_classes').doc(c).collection('members').doc(U.uid).delete().catch(() => {}); render(); },
+    guruRefresh: () => { openClass(GU.open.id); render(); },
     copyUid: () => { try { navigator.clipboard.writeText(U.uid).then(() => toast('ID pengguna disalin')); } catch (e) { toast(U.uid); } },
     adTeacher: (d) => {
       const u = AD.users.find((x) => x.id === d.v); if (!u) return; const nv = !u.teacher;
       if (!confirm(nv ? 'Jadikan ' + (u.name || 'pengguna ini') + ' sebagai guru?' : 'Buang status guru ' + (u.name || 'pengguna ini') + '?')) return;
       FB.db.collection('am_users').doc(u.id).update({ teacher: nv }).then(() => { u.teacher = nv; if (U && u.id === U.uid) P.teacher = nv; toast(nv ? 'Akaun guru diaktifkan' : 'Status guru dibuang'); render(); }).catch(() => toast('Gagal dikemas kini. Semak peraturan Firestore.'));
     },
+    adSaveClass: (d) => {
+      const name = (document.getElementById('kName').value || '').trim().slice(0, 40), teacher = document.getElementById('kTeacher').value;
+      if (!name) { toast('Isi nama kelas.'); return; }
+      if (!teacher) { toast('Pilih guru kelas.'); return; }
+      if (!d.v) {
+        const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let code = ''; for (let i = 0; i < 6; i++) code += A[Math.floor(Math.random() * A.length)];
+        const doc0 = { name, teacher, live: false, page: 1, q: '' };
+        FB.db.collection('am_classes').doc(code).set(Object.assign({ createdAt: firebase.firestore.FieldValue.serverTimestamp() }, doc0)).then(() => { AD.classes.push(Object.assign({ id: code }, doc0)); GU.classes = null; toast('Kelas dicipta. Kod: ' + code); location.hash = '#/admin/kelas/' + code; }).catch(() => toast('Kelas tidak dapat dicipta. Semak peraturan Firestore.'));
+      } else {
+        FB.db.collection('am_classes').doc(d.v).update({ name, teacher }).then(() => { const c = AD.classes.find((x) => x.id === d.v); if (c) { c.name = name; c.teacher = teacher; } GU.classes = null; toast('Kelas dikemas kini'); render(); }).catch(() => toast('Gagal dikemas kini.'));
+      }
+    },
+    adDelClass: (d) => {
+      const c = AD.classes.find((x) => x.id === d.v); if (!c) return;
+      if (!confirm('Padam kelas ' + c.name + ' (' + c.id + ')? Senarai murid dan papan kelas ini akan dipadam. Kemajuan murid tidak terjejas.')) return;
+      const ref = FB.db.collection('am_classes').doc(c.id);
+      Promise.all(['members', 'strokes'].map((sc) => ref.collection(sc).get().then((qs) => Promise.all(qs.docs.map((x) => x.ref.delete())))))
+        .then(() => ref.delete()).then(() => { AD.classes = AD.classes.filter((x) => x.id !== c.id); GU.classes = null; toast('Kelas dipadam'); location.hash = '#/admin'; })
+        .catch(() => toast('Kelas tidak dapat dipadam. Cuba lagi.'));
+    },
+    bdPen: (d) => { BD.color = d.v; BD.erase = false; render(); },
+    bdWidth: () => { BD.w = BD.w === 8 ? 4 : 8; render(); },
+    bdErase: () => { BD.erase = !BD.erase; render(); },
+    bdUndo: () => { const mine = Object.keys(BD.strokes).filter((k) => (BD.strokes[k].p || 1) === BD.page).sort((a, b) => (BD.strokes[b].t || 0) - (BD.strokes[a].t || 0)); if (!mine.length) return; const id = mine[0]; delete BD.strokes[id]; drawBoard(); FB.db.collection('am_classes').doc(BD.code).collection('strokes').doc(id).delete().catch(() => {}); },
+    bdClear: () => { if (!confirm('Kosongkan halaman ' + BD.page + '?')) return; const col = FB.db.collection('am_classes').doc(BD.code).collection('strokes'); Object.keys(BD.strokes).filter((k) => (BD.strokes[k].p || 1) === BD.page).forEach((k) => { delete BD.strokes[k]; col.doc(k).delete().catch(() => {}); }); drawBoard(); },
+    bdPage: (d) => { const np = Math.max(1, BD.page + +d.v); FB.db.collection('am_classes').doc(BD.code).update({ page: np }).catch(() => toast('Tidak dapat menukar halaman.')); BD.page = np; render(); },
+    bdPick: () => { BD.picker = !BD.picker; render(); },
+    bdQ: () => { const c = chByKey[document.getElementById('bdCh').value]; const g = AM.R.pick(c.gens); const q = htmlText(g.gen().q).slice(0, 2900); BD.picker = false; FB.db.collection('am_classes').doc(BD.code).update({ q }).catch(() => toast('Soalan tidak dapat dipapar.')); },
+    bdQClear: () => { FB.db.collection('am_classes').doc(BD.code).update({ q: '' }).catch(() => {}); },
+    bdEnd: () => { if (!confirm('Tamatkan kelas maya? Tulisan di papan akan kekal.')) return; const code = BD.code; FB.db.collection('am_classes').doc(code).update({ live: false }).then(() => { GU.classes = null; location.hash = '#/guru/' + code; }).catch(() => toast('Gagal menamatkan kelas.')); },
+    bdStart: () => { FB.db.collection('am_classes').doc(BD.code).update({ live: true, liveAt: firebase.firestore.FieldValue.serverTimestamp() }).catch(() => {}); },
     adReload: () => { AD.users = null; render(); },
-    adClass: (d) => { GU.classes = AD.classes; location.hash = '#/guru'; openClass(d.v); },
     logout: () => { if (!confirm('Log keluar?')) return; FB.auth.signOut(); }
   };
   app.addEventListener('click', (e) => {
@@ -580,7 +726,7 @@
     try { FB.db.enablePersistence({ synchronizeTabs: true }).catch(() => {}); } catch (e) {}
     FB.auth.onAuthStateChanged(async (user) => {
       if (LOCAL && !user) return;
-      if (!user) { U = false; P = null; ADMIN = false; AD = { users: null, classes: null, q: '' }; render(); return; }
+      if (!user) { boardClose(); if (myClsUnsub) { myClsUnsub(); myClsUnsub = null; } MYCLS = null; U = false; P = null; ADMIN = false; AD = { users: null, classes: null, q: '' }; render(); return; }
       LOCAL = false; U = user; ls.set('am.mode', '');
       P = ls.get(pkey(), null);
       render();
@@ -600,7 +746,7 @@
         ls.set(pkey(), P);
         if (P.name) save(true);
       } catch (e) { if (!P) P = blank(''); }
-      homeForm = P.form; render();
+      homeForm = P.form; render(); watchMyClass();
       FB.db.collection('am_admins').doc(user.uid).get().then((a) => { ADMIN = a.exists; if (ADMIN) render(); }).catch(() => {});
     });
   }

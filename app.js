@@ -165,7 +165,9 @@
     const t = (h, ic, lb, k) => `<a href="${h}" class="${active === k ? 'on' : ''}" ${active === k ? 'aria-current="page"' : ''}>${ic}${lb}</a>`;
     return `<nav class="nav"><div><span class="brand"><span>∑</span>AddMath</span>${t('#/', IC.home, 'Utama', '')}${t('#/graf', IC.graf, 'Graf', 'graf')}${t('#/trial', IC.paper, 'Trial SPM', 'trial')}${t('#/akaun', IC.user, 'Akaun', 'akaun')}</div></nav>`;
   }
-  const top = (k, t, back) => `<div class="top">${back ? `<a class="back" href="${back}" data-act="goBack" data-v="${back}" aria-label="Kembali">${IC.back}</a>` : ''}<div style="flex:1;min-width:0"><div class="k">${k}</div><h1>${t}</h1></div></div>`;
+  let PARENT = null;
+  const top = (k, t, back) => { if (back) PARENT = back; return topH(k, t, back); };
+  const topH = (k, t, back) => `<div class="top">${back ? `<a class="back" href="${back}" data-act="goBack" data-v="${back}" aria-label="Kembali">${IC.back}</a>` : ''}<div style="flex:1;min-width:0"><div class="k">${k}</div><h1>${t}</h1></div></div>`;
   let homeForm = null, homeEdit = false;
 
   const V = {};
@@ -936,6 +938,7 @@
     return { r: h[0] || '', a: h[1], b: h[2] };
   }
   function render() {
+    PARENT = null;
     clearInterval(trTick);
     if (!P) { app.className = 'nonav'; app.innerHTML = U === false ? V.login() : '<div class="spin"></div>'; return; }
     if (!P.name) { app.className = 'nonav'; app.innerHTML = V.daftar(false); return; }
@@ -967,8 +970,12 @@
   let lastRoute = '';
   /* Butang back: tutup lapisan (chat, skrin penuh, tetapan...) satu demi satu sebelum kembali ke halaman sebelumnya */
   const LAYERS = [];
-  let navI = (history.state && history.state.i) || 1;
-  if (!history.state || !history.state.i) history.replaceState({ i: navI }, '', location.href);
+  const isHome = (h) => !h || h === '#' || h === '#/';
+  let navI = 1, jumping = false;
+  /* Entri sejarah pertama sentiasa laman utama, supaya back dari halaman lain naik ke halaman induk dan akhirnya laman utama */
+  if (isHome(location.hash)) history.replaceState({ i: 1 }, '', location.href);
+  else { const h0 = location.hash; history.replaceState({ i: 1 }, '', '#/'); history.pushState({ i: 2 }, '', h0); navI = 2; }
+  lastRoute = location.hash;
   function layerOpen(name, close) { if (LAYERS.some((l) => l.name === name)) return; LAYERS.push({ name, close }); history.pushState({ i: navI, layer: name }, '', location.href); }
   function layerClose(name) {
     const k = LAYERS.findIndex((l) => l.name === name); if (k < 0) return false;
@@ -977,12 +984,33 @@
   }
   function layerToggle(name, open, apply) { if (open) { apply(true); layerOpen(name, () => apply(false)); } else if (!layerClose(name)) apply(false); }
   window.addEventListener('popstate', (e) => {
-    if (e.state && e.state.i) navI = e.state.i;
-    if (LAYERS.length) { const want = e.state && e.state.layer; while (LAYERS.length && LAYERS[LAYERS.length - 1].name !== want) LAYERS.pop().close(); }
+    if (!e.state) return; /* navigasi ke hadapan (pautan) juga mencetuskan popstate tanpa state */
+    const j = e.state.i || 1;
+    if (jumping) { jumping = false; navI = 1; if (!isHome(location.hash)) history.replaceState({ i: 1 }, '', '#/'); setTimeout(() => window.dispatchEvent(new HashChangeEvent('hashchange')), 0); return; }
+    if (LAYERS.length) {
+      navI = j; const want = e.state.layer;
+      while (LAYERS.length && LAYERS[LAYERS.length - 1].name !== want) LAYERS.pop().close();
+      return;
+    }
+    if (isHome(lastRoute)) { navI = j; if (j > 1) { jumping = true; history.go(-(j - 1)); } else if (!isHome(location.hash)) { history.replaceState({ i: 1 }, '', '#/'); window.dispatchEvent(new HashChangeEvent('hashchange')); } return; }
+    /* back antara halaman: pergi ke halaman induk, bukan halaman yang dibuka sebelum ini */
+    LAYERS.length = 0;
+    const target = PARENT;
+    if (!target || isHome(target)) { if (j > 1) { jumping = true; history.go(-(j - 1)); } else { navI = 1; if (!isHome(location.hash)) history.replaceState({ i: 1 }, '', '#/'); window.dispatchEvent(new HashChangeEvent('hashchange')); } return; }
+    if (j <= 1) { history.replaceState({ i: 1 }, '', '#/'); history.pushState({ i: 2 }, '', target); navI = 2; }
+    else { history.replaceState({ i: j }, '', target); navI = j; }
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
   });
-  window.addEventListener('hashchange', () => { if (!history.state || !history.state.i) { navI += 1; history.replaceState({ i: navI }, '', location.href); } LAYERS.length = 0; });
+  window.addEventListener('hashchange', () => {
+    if (jumping) return;
+    if (!history.state || !history.state.i) {
+      if (isHome(location.hash) && navI >= 1) { jumping = true; history.go(-navI); return; }
+      navI += 1; history.replaceState({ i: navI }, '', location.href);
+    }
+    LAYERS.length = 0;
+  });
   document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && BD && BD.full) layerClose('full'); });
-  window.addEventListener('hashchange', () => { const k = location.hash; if (k !== lastRoute) { lastRoute = k; if (!/^#\/papan/.test(k)) boardClose(); if (!/^#\/(papan|admin\/kelas)/.test(k)) schedStop(); if (!/^#\/daftar/.test(k)) V._df = null; homeEdit = false; render(); window.scrollTo(0, 0); } });
+  window.addEventListener('hashchange', () => { if (jumping) return; const k = location.hash; if (k !== lastRoute) { lastRoute = k; if (!/^#\/papan/.test(k)) boardClose(); if (!/^#\/(papan|admin\/kelas)/.test(k)) schedStop(); if (!/^#\/daftar/.test(k)) V._df = null; homeEdit = false; render(); window.scrollTo(0, 0); } });
 
   /* ---------------- tindakan ---------------- */
   const ACT = {
@@ -1067,7 +1095,7 @@
         render(); window.scrollTo(0, 0);
       });
     },
-    goBack: (d) => { if (navI > 1) history.go(-(LAYERS.length + 1)); else location.hash = d.v; },
+    goBack: (d) => { LAYERS.length = 0; if (isHome(d.v)) { if (navI > 1) { jumping = true; history.go(-(navI - 1)); } else location.hash = '#/'; return; } location.hash = d.v; },
     vcJoin: () => { vcJoin(); },
     vcLeave: () => { vcLeave(); toast('Anda keluar daripada suara kelas.'); },
     vcMute: () => { if (VC) vcSetMute(!VC.mute); },

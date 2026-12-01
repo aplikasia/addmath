@@ -1,0 +1,552 @@
+/* AddMath SPM: aplikasi utama */
+(function () {
+  'use strict';
+  const CFG = window.AM_CONFIG || {};
+  const FBV = '10.12.2';
+  const app = document.getElementById('app');
+  const LV = ['Belum', 'Cuba', 'Biasa', 'Mahir', 'Kuasai'];
+  const CH = AM.CH;
+  const CHK = (c) => c.form + '-' + c.n;
+  const chByKey = {}; CH.forEach((c) => { chByKey[CHK(c)] = c; });
+  const genById = {}; CH.forEach((c) => c.gens.forEach((g) => { genById[g.id] = g; g.ch = CHK(c); }));
+  const chapters = (f) => CH.filter((c) => c.form === f).sort((a, b) => a.n - b.n);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+  const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const yday = () => { const d = new Date(Date.now() - 864e5); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const ls = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+  let tt = 0;
+  const toast = (m) => { const t = document.getElementById('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 2600); };
+  const IC = {
+    back: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>',
+    x: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+    home: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>',
+    graf: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M6 17c3-10 9-10 12 0"/></svg>',
+    paper: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg>',
+    user: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>',
+    fire: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-6 1-9z"/></svg>',
+    chk: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>',
+    go: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#98A2B3" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>',
+    bulb: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/></svg>'
+  };
+
+  /* ---------------- profil dan simpanan ---------------- */
+  let FB = null, U = null, P = null, LOCAL = false, saveT = 0;
+  const ALL4 = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+  const blank = (name) => ({ name: name || '', form: 4, taught: { '4': [], '5': [] }, skills: {}, streak: { d: '', n: 0 }, classCode: '', teacher: false });
+  const pkey = () => 'am.p.' + (LOCAL ? 'local' : U.uid);
+  function save(now) {
+    ls.set(pkey(), P);
+    if (LOCAL || !FB) return;
+    clearTimeout(saveT);
+    const go = () => {
+      const d = Object.assign({}, P, { updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
+      if (!P._created) { d.createdAt = firebase.firestore.FieldValue.serverTimestamp(); }
+      delete d._created;
+      FB.db.collection('am_users').doc(U.uid).set(d, { merge: true }).then(() => { if (!P._created) { P._created = true; ls.set(pkey(), P); } }).catch(() => {});
+      pushMember();
+    };
+    if (now) go(); else saveT = setTimeout(go, 1500);
+  }
+  function pushMember() {
+    if (LOCAL || !FB || !P.classCode) return;
+    const ch = {};
+    CH.forEach((c) => { const s = chStat(CHK(c)); if (s.tried) ch[CHK(c)] = Math.round(s.pct); });
+    const weak = Object.keys(P.skills).filter((id) => genById[id] && lvl(id) <= 1 && (P.skills[id].a || 0) >= 2).slice(0, 5).map((id) => genById[id].name);
+    FB.db.collection('am_classes').doc(P.classCode).collection('members').doc(U.uid)
+      .set({ name: P.name.slice(0, 60), form: P.form, ch, weak, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }).catch(() => {});
+  }
+
+  /* ---------------- penguasaan ---------------- */
+  function lvl(id) {
+    const r = P.skills[id]; if (!r || !r.a) return 0;
+    const s = r.r || '', l5 = s.slice(-5), c5 = (l5.match(/1/g) || []).length, c3 = (s.slice(-3).match(/1/g) || []).length;
+    if (r.a >= 8 && l5.length === 5 && c5 === 5) return 4;
+    if (r.a >= 5 && c5 >= 4) return 3;
+    if (c3 >= 2) return 2;
+    return 1;
+  }
+  function record(id, ok) {
+    const r = P.skills[id] || { a: 0, c: 0, r: '' };
+    r.a = (r.a || 0) + 1; r.c = (r.c || 0) + (ok ? 1 : 0); r.r = ((r.r || '') + (ok ? '1' : '0')).slice(-8);
+    P.skills[id] = r;
+  }
+  function chStat(key) {
+    const c = chByKey[key]; const ls0 = c.gens.map((g) => lvl(g.id));
+    const tried = ls0.some((v) => v > 0), pct = (ls0.reduce((a, b) => a + b, 0) / (ls0.length * 4)) * 100;
+    const tp = !tried ? 0 : pct < 15 ? 1 : pct < 35 ? 2 : pct < 55 ? 3 : pct < 75 ? 4 : pct < 90 ? 5 : 6;
+    return { tried, pct, tp, counts: [0, 1, 2, 3, 4].map((k) => ls0.filter((v) => v === k).length) };
+  }
+  const taught = (f) => (f === 4 && P.form === 5 ? ALL4 : (P.taught[String(f)] || []));
+  const isTaught = (key) => { const [f, n] = key.split('-').map(Number); return taught(f).indexOf(n) >= 0; };
+  const tpTag = (s) => !s.tried ? '<span class="tag t0">Baru</span>' : `<span class="tag ${s.tp >= 5 ? 'tpC' : s.tp >= 3 ? 'tpB' : 'tpA'}">TP${s.tp}</span>`;
+  const lvTag = (k) => `<span class="tag t${k}">${LV[k]}</span>`;
+  function bumpStreak() {
+    const t = today(), s = P.streak || { d: '', n: 0 };
+    if (s.d === t) return;
+    P.streak = { d: t, n: s.d === yday() ? (s.n || 0) + 1 : 1 };
+  }
+  const streakN = () => { const s = P.streak || {}; return s.d === today() || s.d === yday() ? s.n || 0 : 0; };
+
+  /* ---------------- pemilihan soalan ---------------- */
+  function weighted(pool, k, wfn) {
+    const out = [], counts = {};
+    for (let i = 0; i < k && pool.length; i++) {
+      const ws = pool.map((g) => Math.max(0.05, wfn(g) / (1 + (counts[g.id] || 0) * 2)));
+      let r = Math.random() * ws.reduce((a, b) => a + b, 0), j = 0;
+      while (r > ws[j] && j < ws.length - 1) { r -= ws[j]; j++; }
+      out.push(pool[j]); counts[pool[j].id] = (counts[pool[j].id] || 0) + 1;
+    }
+    return out;
+  }
+  function dailyPool() {
+    const keys = []; [4, 5].forEach((f) => { if (f === 5 && P.form === 4) return; chapters(f).forEach((c) => { if (isTaught(CHK(c))) keys.push(CHK(c)); }); });
+    const use = keys.length ? keys : chapters(P.form).map(CHK);
+    const cur = use.filter((k) => k[0] === String(P.form)), rev = use.filter((k) => k[0] !== String(P.form));
+    return { cur, rev, all: use };
+  }
+  function pickDaily(k) {
+    const d = dailyPool();
+    const gs = (keys) => [].concat(...keys.map((key) => chByKey[key].gens));
+    const w = (g) => 5 - lvl(g.id);
+    if (!d.rev.length) return weighted(gs(d.cur), k, w);
+    const a = Math.round(k * 0.6);
+    return weighted(gs(d.cur), a, w).concat(weighted(gs(d.rev), k - a, w));
+  }
+
+  /* ---------------- paparan matematik ---------------- */
+  function sketch(sk) {
+    if (!sk) return '';
+    const v = sk.v || 'x', lo = sk.lo, hi = sk.hi;
+    const shade = sk.less ? '<path d="M83 70 Q135 130 187 70 Z" fill="#C9D3FF"/>' : '<path d="M30 0 Q60 70 83 70 L30 70 Z M187 70 Q210 70 240 0 L240 70 Z" fill="#C9D3FF"/>';
+    return `<svg width="270" height="130" viewBox="0 0 270 130" role="img" aria-label="Lakaran graf: memotong paksi-${v} pada ${esc(AM.n(lo))} dan ${esc(AM.n(hi))}">${shade}<line x1="10" y1="70" x2="260" y2="70" stroke="#667085" stroke-width="1.5"/><path d="M45 10 Q135 190 225 10" fill="none" stroke="#2F48C4" stroke-width="2.5"/><circle cx="83" cy="70" r="3.5" fill="#101828"/><circle cx="187" cy="70" r="3.5" fill="#101828"/><text x="68" y="62" font-size="13" font-weight="700">${AM.n(lo)}</text><text x="190" y="62" font-size="13" font-weight="700">${AM.n(hi)}</text><text x="250" y="88" font-size="13" font-style="italic" fill="#475467">${v}</text></svg>`;
+  }
+  function stepsHTML(item, all) {
+    const q = item.data, upto = all ? q.steps.length : item.step;
+    let h = '';
+    q.steps.slice(0, upto).forEach((s, i) => {
+      h += `<div class="step"><span class="n">${i + 1}</span><span class="b"><span class="row sp" style="align-items:flex-start"><span class="w">${s.why}</span>${s.mark ? `<span class="mk">${s.mark}</span>` : ''}</span><span class="math">${s.lines.map((l) => `<span>${l}</span>`).join('')}</span>${(/Lakar/.test(s.why) && q.sketch) ? sketch(q.sketch) : ''}</span></div>`;
+    });
+    const marks = q.steps.filter((s) => s.mark).length;
+    return h + (upto >= q.steps.length ? `<div class="ansbox">∴ ${q.ans}${marks ? `  (${marks} markah)` : ''}</div>` : '');
+  }
+  function extrasHTML(g) {
+    const c = chByKey[g.ch], t = c.topics.find((x) => x.code === g.topic) || c.topics[0];
+    const rel = (g.rel || []).map(([k, code]) => { const cc = chByKey[k]; if (!cc) return ''; const tt0 = cc.topics.find((x) => x.code === code); return `<a class="rel" href="#/nota/${k}/${code}"><span class="tag t2">T${cc.form} ${code}</span><span style="flex:1"><b style="font-size:13px">${esc(tt0 ? tt0.name : cc.name)}</b><br><span class="mut sm">Bab ${cc.n} ${esc(cc.name)}</span></span>${IC.go}</a>`; }).join('');
+    return `<div class="card"><h2>Rumus yang terlibat</h2>${t.formulas.map(([f, m]) => `<div class="fml"><b>${f}</b><span class="mut sm">${m}</span></div>`).join('')}</div>
+      <div class="tip"><h2 class="row">${IC.bulb}Tips mengingat</h2><span style="font-size:13px;line-height:1.5">${t.tip}</span></div>
+      <div class="card" style="gap:4px"><h2 style="margin-bottom:4px">Bab yang terlibat</h2><a class="rel" href="#/nota/${g.ch}/${t.code}"><span class="tag t2">T${c.form} ${t.code}</span><span style="flex:1"><b style="font-size:13px">${esc(t.name)}</b><br><span class="mut sm">Bab ${c.n} ${esc(c.name)} · baca nota</span></span>${IC.go}</a>${rel}</div>`;
+  }
+
+  /* ---------------- sesi latihan ---------------- */
+  let SES = null;
+  function makeItem(g) {
+    const data = g.gen();
+    return { gid: g.id, data, order: AM.R.shuffle(data.opts.map((o, i) => i)), pick: null, checked: false, step: 1, hint: false };
+  }
+  function startSession(kind, title, gens, back) {
+    SES = { kind, title, items: gens.map(makeItem), i: 0, back: back || '#/', t0: Date.now() };
+    location.hash = '#/latihan';
+    render();
+  }
+  function srcStart(src) {
+    if (src === 'daily') return startSession('latihan', 'Latihan hari ini', pickDaily(10), '#/');
+    const [kind, a, b] = src.split(':');
+    if (kind === 'bab') { const c = chByKey[a]; return startSession('latihan', 'Bab ' + c.n + ' ' + c.name, weighted(c.gens, 8, (g) => 5 - lvl(g.id)), '#/bab/' + a); }
+    if (kind === 'topic') { const c = chByKey[a]; let gs = c.gens.filter((g) => g.topic === b); if (!gs.length) gs = c.gens; return startSession('latihan', 'Tajuk ' + b, weighted(gs, 6, (g) => 5 - lvl(g.id)), '#/nota/' + a + '/' + b); }
+    if (kind === 'gen') { const g = genById[a]; return startSession('latihan', g.name, [g, g, g, g, g], '#/bab/' + g.ch); }
+  }
+
+  /* ---------------- paparan ---------------- */
+  const navOn = (r) => ['', 'graf', 'trial', 'akaun', 'guru'].indexOf(r) >= 0;
+  function nav(active) {
+    const t = (h, ic, lb, k) => `<a href="${h}" class="${active === k ? 'on' : ''}" ${active === k ? 'aria-current="page"' : ''}>${ic}${lb}</a>`;
+    return `<nav class="nav"><div>${t('#/', IC.home, 'Utama', '')}${t('#/graf', IC.graf, 'Graf', 'graf')}${t('#/trial', IC.paper, 'Trial SPM', 'trial')}${t('#/akaun', IC.user, 'Akaun', 'akaun')}</div></nav>`;
+  }
+  const top = (k, t, back) => `<div class="top">${back ? `<a class="back" href="${back}" aria-label="Kembali">${IC.back}</a>` : ''}<div style="flex:1;min-width:0"><div class="k">${k}</div><h1>${t}</h1></div></div>`;
+  let homeForm = null, homeEdit = false;
+
+  const V = {};
+  V.login = () => `<div class="wrap" style="padding-top:48px;gap:18px">
+      <div style="width:56px;height:56px;border-radius:16px;background:var(--pri);color:#fff;font-size:26px;font-weight:800;display:flex;align-items:center;justify-content:center">∑</div>
+      <div><div class="k mut" style="font-weight:700;letter-spacing:.08em;font-size:12px">MATEMATIK TAMBAHAN KSSM</div><h1 style="margin:6px 0 0;font-size:28px;font-weight:800;line-height:1.2">Latihan AddMath Tingkatan 4 dan 5</h1></div>
+      <p class="mut" style="font-size:15px;margin:0">Nota ringkas setiap bab, soalan tanpa had dengan jalan kerja penuh mengikut format SPM, dan kertas Trial SPM.</p>
+      <button class="btn" data-act="google">Log masuk dengan Google</button>
+      <button class="lnk" data-act="local" style="align-self:center">Teruskan tanpa akaun (kemajuan disimpan dalam peranti ini sahaja)</button>
+      <p class="mut sm center" id="lerr"></p></div>`;
+
+  V.daftar = (edit) => {
+    const f = V._df || (V._df = { name: P.name || (U && U.displayName ? String(U.displayName).split(' ').slice(0, 2).join(' ') : ''), form: P.form, t: { '4': (P.taught['4'] || []).slice(), '5': (P.taught['5'] || []).slice() } });
+    const list = chapters(f.form), T = f.t[String(f.form)];
+    return `${top(edit ? 'Akaun' : 'Selamat datang', edit ? 'Ubah profil' : 'Daftar', edit ? '#/akaun' : '')}
+    <div class="wrap" style="gap:16px">
+      ${edit ? '' : '<p class="mut" style="margin:0;font-size:14px">Beritahu kami sedikit tentang diri anda supaya latihan ikut silibus tingkatan anda.</p>'}
+      <label class="f">Nama panggilan<input class="inp" id="dfName" maxlength="40" placeholder="Contoh: Aqil Zakwan" value="${esc(f.name)}"></label>
+      <div style="display:flex;flex-direction:column;gap:8px"><span style="font-size:13px;font-weight:700">Tingkatan</span>
+        ${[[4, 'Tingkatan 4', '10 bab, dari Fungsi hingga Nombor Indeks'], [5, 'Tingkatan 5 (SPM)', '8 bab Tingkatan 5, ulang kaji Tingkatan 4 dan kertas Trial SPM']].map(([v, t, s]) => `<button class="pick ${f.form === v ? 'on' : ''}" data-act="dfForm" data-v="${v}" aria-pressed="${f.form === v}"><span class="ic">T${v}</span><span><b style="font-size:15px">${t}</b><br><span class="mut sm">${s}</span></span></button>`).join('')}
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px"><span style="font-size:13px;font-weight:700">Tanda bab Tingkatan ${f.form} yang sudah diajar di sekolah</span>
+        <div class="chips">${list.map((c) => `<button data-act="dfCh" data-v="${c.n}" class="${T.indexOf(c.n) >= 0 ? 'on' : ''}" aria-pressed="${T.indexOf(c.n) >= 0}" aria-label="Bab ${c.n} ${esc(c.name)}">${c.n}</button>`).join('')}</div>
+        <span class="mut sm">${T.length ? 'Sudah diajar: ' + T.slice().sort((a, b) => a - b).map((n) => 'Bab ' + n).join(', ') + '. ' : 'Belum ada bab ditanda. '}Bab lain boleh dibaca awal, tetapi tidak masuk latihan harian dan Trial.</span>
+      </div>
+      ${f.form === 5 ? '<div class="tip" style="padding:10px 12px"><span style="font-size:13px">Semua bab Tingkatan 4 dikira sudah dipelajari dan masuk ulang kaji, kerana SPM menguji kedua-dua tingkatan.</span></div>' : ''}
+      <button class="btn" data-act="dfSave">${edit ? 'Simpan' : 'Mula belajar'}</button>
+    </div>`;
+  };
+
+  V.home = () => {
+    const f = homeForm || P.form; homeForm = f;
+    const list = chapters(f), T = taught(f), hr = new Date().getHours();
+    const greet = hr < 12 ? 'Selamat pagi' : hr < 15 ? 'Selamat tengah hari' : hr < 19 ? 'Selamat petang' : 'Selamat malam';
+    const d = dailyPool();
+    const card = (c, editing) => {
+      const key = CHK(c), on = T.indexOf(c.n) >= 0, s = chStat(key);
+      if (editing) return `<button class="ch" data-act="toggleTaught" data-f="${f}" data-v="${c.n}" aria-pressed="${on}"><span class="box ${on ? 'on' : ''}">${on ? IC.chk : ''}</span><span class="nm"><b>${c.n}. ${esc(c.name)}</b></span><span class="mut sm" style="font-weight:700">${on ? 'Sudah diajar' : 'Belum'}</span></button>`;
+      return `<a class="ch ${on ? '' : 'later'}" href="#/bab/${key}"><span class="num">${c.n}</span><span class="nm"><b>${esc(c.name)}</b>${on ? `<span class="bar"><i style="width:${s.pct.toFixed(0)}%"></i></span>` : '<span class="mut sm">Belum diajar · boleh baca nota awal</span>'}</span>${on ? tpTag(s) : '<span class="tag t0">Akan datang</span>'}</a>`;
+    };
+    let h = `<div class="top" style="padding-top:20px"><div style="flex:1"><div class="mut" style="font-size:13px">${greet},</div><h1 style="font-size:22px">${esc(P.name || 'Pelajar')}</h1><div class="mut sm" style="font-weight:600">${P.form === 4 ? 'Tingkatan 4' : 'Tingkatan 5 · calon SPM'}</div></div><span class="streak">${IC.fire}${streakN()} hari</span></div>
+    <div class="wrap">
+      <div class="hero"><span class="k">LATIHAN HARI INI</span><b>10 soalan · kira-kira 15 minit</b>
+        <div class="row" style="flex-wrap:wrap;gap:8px"><span class="chip">${d.rev.length ? '6 soalan bab semasa' : 'bab yang sudah diajar'}</span>${d.rev.length ? '<span class="chip">4 soalan ulang kaji T4</span>' : ''}</div>
+        <button class="btn a" data-act="start" data-src="daily">Mula latihan</button></div>
+      <div class="seg" role="group" aria-label="Pilih tingkatan">${[4, 5].map((v) => `<button data-act="homeForm" data-v="${v}" class="${f === v ? 'on' : ''}" aria-pressed="${f === v}">Tingkatan ${v}</button>`).join('')}</div>
+      <div class="row sp"><span style="display:flex;flex-direction:column"><span style="font-size:16px;font-weight:800">${f === 4 ? '10 bab Tingkatan 4' : 'Tingkatan 5'}</span><span class="mut sm">${f === 4 && P.form === 5 ? 'Semua dikira sudah diajar (ulang kaji SPM)' : T.length ? 'Sudah diajar: Bab ' + T.slice().sort((a, b) => a - b).join(', ') : 'Belum ada bab ditanda'}</span></span>
+        ${f === 4 && P.form === 5 ? '' : `<button class="btn o" style="width:auto;flex:none;white-space:nowrap;padding:8px 12px;font-size:13px;${homeEdit ? 'background:var(--pri);color:#fff' : ''}" data-act="homeEdit" aria-pressed="${homeEdit}">${homeEdit ? 'Siap' : 'Ubah bab'}</button>`}</div>`;
+    if (homeEdit) h += '<span class="mut sm" style="background:var(--pri2);color:var(--pri3);border-radius:10px;padding:8px 10px">Tekan bab untuk tanda sudah diajar atau belum. Tekan Siap bila selesai.</span>';
+    if (f === 5 && !homeEdit) h += `<a class="ch" href="#/trial" style="background:var(--amb2);border:1.5px solid #F5B547"><span class="num" style="background:var(--amb);color:#1B1300">${IC.paper}</span><span class="nm"><b>Bina kertas Trial SPM</b><span class="sm" style="color:var(--ambk)">Campurkan bab Tingkatan 4 dan 5</span></span>${IC.go}</a>`;
+    h += list.map((c) => card(c, homeEdit)).join('');
+    if (f === 5 && !homeEdit) h += `<div style="padding-top:10px"><div style="font-size:15px;font-weight:800">Tingkatan 4 (juga diuji dalam SPM)</div><div class="mut sm">Kekalkan penguasaan dengan ulang kaji mingguan</div></div>` + chapters(4).map((c) => { const key = CHK(c), s = chStat(key); return `<a class="ch" href="#/bab/${key}"><span class="num" style="background:var(--bg);color:var(--mut)">${c.n}</span><span class="nm"><b>${esc(c.name)}</b><span class="bar"><i style="width:${s.pct.toFixed(0)}%"></i></span></span>${tpTag(s)}</a>`; }).join('');
+    return h + '</div>' + nav('');
+  };
+
+  V.bab = (key) => {
+    const c = chByKey[key]; if (!c) return V.notfound();
+    const s = chStat(key), on = isTaught(key);
+    const cols = ['#E4E7EF', '#F5B547', '#8FA0EC', '#2F48C4', '#0B6B43'];
+    return `${top('Tingkatan ' + c.form + ' · Bab ' + c.n, esc(c.name), '#/')}
+    <div class="wrap">
+      ${on ? '' : '<div class="tip" style="padding:10px 12px"><span style="font-size:13px">Bab ini belum ditanda sebagai sudah diajar. Anda masih boleh membaca nota dan mencuba latihan.</span></div>'}
+      <div class="card"><div class="row sp"><h2>Penguasaan bab</h2><span style="font-size:22px;font-weight:800;color:var(--pri)">${s.pct.toFixed(0)}%</span></div>
+        <div class="row" style="height:10px;border-radius:99px;overflow:hidden;gap:2px">${[4, 3, 2, 1, 0].map((k) => s.counts[k] ? `<span style="flex:${s.counts[k]};height:10px;background:${cols[k]}"></span>` : '').join('')}</div>
+        <div class="row mut sm" style="flex-wrap:wrap;gap:6px 12px">${[4, 3, 2, 1, 0].map((k) => `<span>${LV[k]} ${s.counts[k]}</span>`).join('')}</div></div>
+      <div class="grid2"><a class="btn o" href="#/nota/${key}/${c.topics[0].code}">Buka nota</a><button class="btn" data-act="start" data-src="bab:${key}">Latihan bab</button></div>
+      <div class="h2" style="padding-top:6px">Kemahiran</div>
+      ${c.gens.map((g) => `<button class="ch" data-act="start" data-src="gen:${g.id}" style="padding:10px 12px"><span class="mut sm" style="width:34px;font-weight:700">${g.topic}</span><span class="nm"><b style="font-size:13px;font-weight:600;line-height:1.3">${esc(g.name)}</b><span class="mut sm">Kertas ${g.paper}</span></span>${lvTag(lvl(g.id))}</button>`).join('')}
+    </div>` + nav('');
+  };
+
+  V.nota = (key, code) => {
+    const c = chByKey[key]; if (!c) return V.notfound();
+    const t = c.topics.find((x) => x.code === code) || c.topics[0];
+    const n = c.topics.length;
+    return `${top('Nota · Tingkatan ' + c.form + ' · Bab ' + c.n, esc(c.name), '#/bab/' + key)}
+    <div class="wrap">
+      <div class="tabs" style="grid-template-columns:repeat(${Math.min(n, 4)},minmax(0,1fr))">${c.topics.map((x) => `<a href="#/nota/${key}/${x.code}" class="${x.code === t.code ? 'on' : ''}" style="padding:8px 4px;border-radius:10px;border:1.5px solid ${x.code === t.code ? 'var(--pri)' : 'var(--line)'};background:${x.code === t.code ? 'var(--pri)' : '#fff'};color:${x.code === t.code ? '#fff' : 'var(--ink)'};display:flex;flex-direction:column;align-items:center;gap:1px" ${x.code === t.code ? 'aria-current="page"' : ''}><b style="font-size:13px">${x.code}</b><span style="font-size:10px;font-weight:600;text-align:center;line-height:1.25">${esc(x.name)}</span></a>`).join('')}</div>
+      <div class="card"><h2>${t.code} ${esc(t.name)}</h2>${t.points.map((p) => `<div class="pt"><span>${p}</span></div>`).join('')}</div>
+      <div class="card"><h2>Rumus</h2>${t.formulas.map(([f, m]) => `<div class="fml"><b>${f}</b><span class="mut sm">${m}</span></div>`).join('')}</div>
+      ${t.ex ? `<div class="card"><h2>Contoh</h2><span class="mut" style="font-weight:600">${t.ex.t}</span>${t.ex.lines.map(([m, w]) => `<div class="row sp" style="align-items:baseline;gap:8px"><span style="font-family:'Cambria Math','Times New Roman',serif;font-size:17px">${m}</span><span class="mut sm" style="text-align:right">${w}</span></div>`).join('')}</div>` : ''}
+      <div class="tip"><h2 class="row">${IC.bulb}Tips mengingat</h2><span style="font-size:13px;line-height:1.5">${t.tip}</span></div>
+      <button class="btn" data-act="start" data-src="topic:${key}:${t.code}">Latihan tajuk ${t.code}</button>
+    </div>` + nav('');
+  };
+
+  V.latihan = () => {
+    if (!SES) { location.hash = '#/'; return ''; }
+    if (SES.done) return V.summary();
+    const it = SES.items[SES.i], q = it.data, g = genById[it.gid], N = SES.items.length;
+    const ok = it.checked && q.opts[it.pick] && q.opts[it.pick].ok;
+    let h = `<div class="top"><a class="back" href="${SES.back}" data-act="quit" aria-label="Tutup latihan">${IC.x}</a><div style="flex:1;display:flex;flex-direction:column;gap:6px"><div class="row sp mut sm" style="font-weight:700"><span>Soalan ${SES.i + 1} / ${N}</span><span>${g.topic} · ${LV[lvl(g.id)]}</span></div><span class="prog"><i style="width:${((SES.i + (it.checked ? 1 : 0)) / N) * 100}%"></i></span></div></div>
+    <div class="wrap">
+      <div class="card" style="gap:8px"><span class="tag t1" style="align-self:flex-start">${esc(chByKey[g.ch].name)} · Kertas ${g.paper}</span><div class="q">${q.q}</div></div>
+      ${it.order.map((oi, k) => { const o = q.opts[oi]; let cl = ''; if (it.pick === oi) cl = 'sel'; if (it.checked) { if (o.ok) cl = 'right'; else if (it.pick === oi) cl = 'wrong'; } return `<button class="opt ${cl}" data-act="pick" data-v="${oi}" ${it.checked ? 'disabled' : ''} aria-pressed="${it.pick === oi}"><span class="key">${'ABCD'[k]}</span><span>${o.t}</span></button>`; }).join('')}`;
+    if (it.hint && !it.checked) h += `<div class="card" style="border-style:dashed;border-color:#8FA0EC"><span class="sm"><b style="color:var(--pri)">Petunjuk:</b> ${q.steps[0].why}</span><span class="math">${q.steps[0].lines[0]}</span></div>`;
+    if (it.checked) {
+      h += `<div class="fb ${ok ? 'ok' : 'no'}">${ok ? 'Betul! Bagus.' : 'Belum tepat. Lihat jalan penyelesaian di bawah.'}</div>`;
+      if (!ok && q.opts[it.pick] && q.opts[it.pick].why) h += `<div class="why"><b>Kenapa jawapan ${'ABCD'[it.order.indexOf(it.pick)]} salah:</b> ${q.opts[it.pick].why}</div>`;
+      const more = it.step < q.steps.length;
+      h += `<div class="card"><h2>Jalan penyelesaian</h2><span class="mut sm">Tulis setiap baris ini dalam buku latihan. K = markah kaedah, N = markah jawapan.</span>${stepsHTML(it)}
+        ${more ? `<div class="grid2"><button class="btn" style="font-size:13px;padding:11px" data-act="nextStep">Langkah ${it.step + 1}</button><button class="btn o" style="font-size:13px;padding:11px" data-act="allSteps">Tunjuk semua</button></div>` : ''}</div>`;
+      if (!more) h += extrasHTML(g);
+    }
+    h += `<div class="stick"><div class="grid2">${it.checked ? `<button class="btn o" data-act="retry">Cuba soalan serupa</button><button class="btn" data-act="next">${SES.i + 1 < N ? 'Soalan seterusnya' : 'Lihat keputusan'}</button>` : `<button class="btn o" data-act="hint">Petunjuk</button><button class="btn" data-act="check">Semak jawapan</button>`}</div></div></div>`;
+    return h;
+  };
+
+  V.summary = () => {
+    const N = SES.items.length, right = SES.items.filter((it) => it.checked && it.data.opts[it.pick] && it.data.opts[it.pick].ok).length;
+    const gids = [...new Set(SES.items.map((it) => it.gid))];
+    return `${top(SES.title, 'Keputusan latihan', '')}
+      <div class="wrap"><div class="card center"><span class="big">${right}/${N}</span><span class="mut">${right === N ? 'Cemerlang! Semua betul.' : right >= N * 0.7 ? 'Bagus. Teruskan latihan.' : 'Baca nota dan cuba lagi; setiap percubaan menguatkan penguasaan.'}</span></div>
+      <div class="card"><h2>Tahap kemahiran sekarang</h2>${gids.map((id) => `<div class="row sp"><span style="font-size:13px;font-weight:600">${esc(genById[id].name)}</span>${lvTag(lvl(id))}</div>`).join('')}</div>
+      <div class="grid2"><a class="btn o" href="${SES.back}">Kembali</a><button class="btn" data-act="again">Latihan lagi</button></div></div>` + nav('');
+  };
+
+  /* ---------------- Trial SPM ---------------- */
+  let TR = null, TS = null, trTick = 0;
+  const PAP = { 1: { t: 'Kertas 1', s: '2 jam', q: 15, min: 120 }, 2: { t: 'Kertas 2', s: '2 jam 30 min', q: 10, min: 150 }, 3: { t: 'Kedua-dua', s: '4 jam 30 min', q: 25, min: 270 } };
+  function trialDefaults() {
+    const sel = {};
+    if (P.form === 5) { ALL4.forEach((n) => { sel['4-' + n] = true; }); (P.taught['5'] || []).forEach((n) => { sel['5-' + n] = true; }); }
+    else (P.taught['4'] || []).forEach((n) => { sel['4-' + n] = true; });
+    return { paper: 1, focus: 'lemah', sel };
+  }
+  V.trial = () => {
+    TS = TS || trialDefaults();
+    const groups = (P.form === 5 ? [5, 4] : [4]).map((f) => {
+      const list = chapters(f), keys = list.map(CHK), nOn = keys.filter((k) => TS.sel[k]).length, all = nOn === keys.length;
+      return `<div class="card" style="gap:2px"><div class="row sp"><h2>Tingkatan ${f} <span class="mut" style="font-weight:600">· ${nOn}/${keys.length} bab</span></h2><button class="lnk" data-act="trAll" data-f="${f}" data-v="${all ? 0 : 1}">${all ? 'Kosongkan' : 'Pilih semua'}</button></div>
+        ${list.map((c) => { const k = CHK(c), on = !!TS.sel[k], later = !isTaught(k), s = chStat(k); return `<button class="row" data-act="trSel" data-k="${k}" aria-pressed="${on}" style="border:0;background:none;padding:7px 0;text-align:left;width:100%"><span class="box ${on ? 'on' : ''}" style="width:22px;height:22px">${on ? IC.chk : ''}</span><span style="flex:1;font-size:14px;font-weight:600">${c.n}. ${esc(c.name)}</span><span class="sm" style="font-weight:800;color:${later ? 'var(--bad)' : 'var(--mut)'}">${later ? 'Belum diajar' : s.tried ? 'TP' + s.tp : 'Belum cuba'}</span></button>`; }).join('')}</div>`;
+    }).join('');
+    const total = Object.keys(TS.sel).filter((k) => TS.sel[k]).length, early = Object.keys(TS.sel).filter((k) => TS.sel[k] && !isTaught(k)).length, pp = PAP[TS.paper];
+    return `${top(P.form === 5 ? 'Tingkatan 5' : 'Tingkatan 4', 'Bina kertas Trial SPM', '#/')}
+    <div class="wrap"><span class="mut sm" style="margin-top:-6px">Hanya bab yang sudah diajar dipilih secara automatik.</span>
+      <div style="display:flex;flex-direction:column;gap:8px"><span style="font-size:13px;font-weight:800">Format kertas</span><div class="grid3">${[1, 2, 3].map((v) => `<button class="pick ${TS.paper === v ? 'on' : ''}" data-act="trPaper" data-v="${v}" aria-pressed="${TS.paper === v}" style="flex-direction:column;align-items:center;gap:2px;padding:10px 6px"><b style="font-size:14px">${PAP[v].t}</b><span class="mut sm">${PAP[v].s}</span></button>`).join('')}</div></div>
+      ${groups}
+      ${early ? `<div class="why">${early} bab yang dipilih belum diajar di sekolah. Soalan bab itu mungkin terlalu sukar buat masa ini.</div>` : ''}
+      <div style="display:flex;flex-direction:column;gap:8px"><span style="font-size:13px;font-weight:800">Fokus soalan</span><div class="grid2">${[['lemah', 'Utamakan bab lemah saya'], ['rata', 'Sama rata semua bab dipilih']].map(([v, t]) => `<button class="pick ${TS.focus === v ? 'on' : ''}" data-act="trFocus" data-v="${v}" aria-pressed="${TS.focus === v}" style="font-size:13px;font-weight:700;padding:10px">${t}</button>`).join('')}</div></div>
+      <div class="stick"><div class="card" style="gap:8px"><span class="center sm" style="font-weight:600">${total ? `${total} bab · ${pp.t} · ${pp.q} soalan · ${pp.s}` : 'Pilih sekurang-kurangnya satu bab'}</span><button class="btn" data-act="trMake" ${total ? '' : 'disabled'}>Jana kertas Trial</button></div></div>
+    </div>` + nav('trial');
+  };
+  function trialMake() {
+    const keys = Object.keys(TS.sel).filter((k) => TS.sel[k] && chByKey[k]), pp = PAP[TS.paper];
+    let pool = [].concat(...keys.map((k) => chByKey[k].gens));
+    const pref = TS.paper === 3 ? null : TS.paper;
+    let gens;
+    if (TS.focus === 'rata') {
+      gens = []; const per = keys.map((k) => AM.R.shuffle(chByKey[k].gens.filter((g) => !pref || g.paper === pref).concat(chByKey[k].gens.filter((g) => pref && g.paper !== pref))));
+      for (let i = 0; gens.length < pp.q; i++) { const lst = per[i % per.length]; gens.push(lst[Math.floor(i / per.length) % lst.length]); }
+    } else gens = weighted(pool, pp.q, (g) => Math.pow(5 - lvl(g.id), 2) * (pref && g.paper !== pref ? 0.4 : 1));
+    TR = { items: AM.R.shuffle(gens).map(makeItem), i: 0, end: Date.now() + pp.min * 60000, paper: pp.t, done: false };
+    location.hash = '#/trial/run';
+  }
+  V.trialRun = () => {
+    if (!TR) { location.hash = '#/trial'; return ''; }
+    if (TR.done) return V.trialResult();
+    const it = TR.items[TR.i], q = it.data, N = TR.items.length, g = genById[it.gid], answered = TR.items.filter((x) => x.pick != null).length;
+    return `<div class="top"><div style="flex:1;display:flex;flex-direction:column;gap:6px"><div class="row sp"><span class="k">${TR.paper} · Soalan ${TR.i + 1}/${N}</span><span class="timer" id="trT"></span></div><span class="prog"><i style="width:${(answered / N) * 100}%"></i></span></div></div>
+    <div class="wrap"><div class="card" style="gap:8px"><span class="tag t1" style="align-self:flex-start">T${chByKey[g.ch].form} · ${esc(chByKey[g.ch].name)}</span><div class="q">${q.q}</div></div>
+      ${it.order.map((oi, k) => `<button class="opt ${it.pick === oi ? 'sel' : ''}" data-act="trPick" data-v="${oi}" aria-pressed="${it.pick === oi}"><span class="key">${'ABCD'[k]}</span><span>${q.opts[oi].t}</span></button>`).join('')}
+      <div class="row" style="flex-wrap:wrap;gap:6px;padding-top:6px">${TR.items.map((x, i) => `<button data-act="trGo" data-v="${i}" aria-label="Soalan ${i + 1}" style="width:36px;height:36px;border-radius:8px;font-weight:800;font-size:13px;border:${i === TR.i ? '2px solid var(--pri)' : '1px solid var(--line)'};background:${x.pick != null ? 'var(--pri2)' : '#fff'}">${i + 1}</button>`).join('')}</div>
+      <div class="stick"><div class="grid2"><button class="btn o" data-act="trPrev" ${TR.i ? '' : 'disabled'}>Sebelum</button>${TR.i + 1 < N ? '<button class="btn" data-act="trNext">Seterusnya</button>' : '<button class="btn g" data-act="trSubmit">Hantar kertas</button>'}</div>
+      ${TR.i + 1 < N ? '<button class="lnk" data-act="trSubmit" style="width:100%">Hantar kertas sekarang</button>' : ''}</div></div>`;
+  };
+  function trialSubmit() {
+    TR.items.forEach((it) => { if (it.pick != null) { it.checked = true; record(it.gid, !!it.data.opts[it.pick].ok); } });
+    TR.done = true; TR.view = -1; bumpStreak(); save(true); clearInterval(trTick);
+    render();
+  }
+  V.trialResult = () => {
+    const N = TR.items.length, right = TR.items.filter((it) => it.pick != null && it.data.opts[it.pick].ok).length, pct = Math.round((right / N) * 100);
+    const by = {}; TR.items.forEach((it) => { const k = genById[it.gid].ch; by[k] = by[k] || [0, 0]; by[k][1]++; if (it.pick != null && it.data.opts[it.pick].ok) by[k][0]++; });
+    return `${top(TR.paper, 'Keputusan Trial', '#/trial')}
+    <div class="wrap"><div class="card center"><span class="big">${pct}%</span><span class="mut">${right} betul daripada ${N} soalan</span></div>
+      <div class="card"><h2>Mengikut bab</h2>${Object.keys(by).map((k) => { const [a, b] = by[k], r = a / b; return `<div class="heat"><span style="flex:1;font-weight:600">T${k[0]} ${esc(chByKey[k].name)}</span><span class="c" style="background:${r >= 0.7 ? 'var(--ok)' : r >= 0.45 ? '#DCE2FA' : 'var(--bad2)'};color:${r >= 0.7 ? '#fff' : r >= 0.45 ? 'var(--pri3)' : 'var(--bad)'}">${a}/${b}</span></div>`; }).join('')}</div>
+      <div class="h2">Semakan soalan</div>
+      ${TR.items.map((it, i) => { const ok = it.pick != null && it.data.opts[it.pick].ok, open = TR.view === i; return `<div class="card" style="gap:8px"><button class="row" data-act="trView" data-v="${i}" aria-expanded="${open}" style="border:0;background:none;padding:0;text-align:left;width:100%"><span class="tag ${ok ? 't4' : it.pick == null ? 't0' : 'tpA'}">${i + 1}</span><span style="flex:1;font-size:13px;font-weight:600">${esc(genById[it.gid].name)}</span><span class="sm" style="font-weight:800;color:${ok ? 'var(--ok)' : 'var(--bad)'}">${ok ? 'Betul' : it.pick == null ? 'Tidak dijawab' : 'Salah'}</span></button>${open ? `<div class="q" style="font-size:15px">${it.data.q}</div>${it.pick != null ? `<span class="sm">Jawapan anda: <b>${it.data.opts[it.pick].t}</b></span>` : ''}${!ok && it.pick != null && it.data.opts[it.pick].why ? `<div class="why">${it.data.opts[it.pick].why}</div>` : ''}${stepsHTML(it, true)}` : ''}</div>`; }).join('')}
+      <div class="grid2"><a class="btn o" href="#/">Utama</a><button class="btn" data-act="trNew">Kertas baharu</button></div></div>` + nav('trial');
+  };
+
+  /* ---------------- Graf ---------------- */
+  let GR = { a: 1, b: -2, c: -3 };
+  V.graf = () => {
+    const { a, b, c } = GR, S = 18, ox = 163, oy = 125;
+    let d = ''; for (let i = 0; i <= 120; i++) { const x = -9 + i * 0.15, y = a * x * x + b * x + c, Y = Math.max(-40, Math.min(290, oy - y * S)); d += (i ? 'L' : 'M') + (ox + x * S).toFixed(1) + ' ' + Y.toFixed(1) + ' '; }
+    let gl = ''; for (let k = -9; k <= 9; k++) gl += 'M' + (ox + k * S) + ' 0V250 '; for (let k = -6; k <= 6; k++) gl += 'M0 ' + (oy - k * S) + 'H326 ';
+    const hx = -b / (2 * a), hy = a * hx * hx + b * hx + c, D = b * b - 4 * a * c, r2 = (v) => Math.round(v * 100) / 100;
+    return `${top('Teroka · Bab 2.3', 'Graf fungsi kuadratik', '#/')}
+    <div class="wrap"><div class="card" style="align-items:center"><b style="font-size:17px">f(x) = ${AM.poly([[a, 2], [b, 1], [c, 0]])}</b>
+      <svg viewBox="0 0 326 250" style="width:100%;max-width:420px" role="img" aria-label="Graf f(x)"><rect width="326" height="250" fill="#FAFBFE"/><path d="${gl}" stroke="#E9ECF3"/><line x1="0" y1="${oy}" x2="326" y2="${oy}" stroke="#98A2B3" stroke-width="1.5"/><line x1="${ox}" y1="0" x2="${ox}" y2="250" stroke="#98A2B3" stroke-width="1.5"/><line x1="${(ox + hx * S).toFixed(1)}" y1="0" x2="${(ox + hx * S).toFixed(1)}" y2="250" stroke="#F5B547" stroke-width="1.5" stroke-dasharray="5 4"/><path d="${d}" fill="none" stroke="#2F48C4" stroke-width="3"/><circle cx="${(ox + hx * S).toFixed(1)}" cy="${Math.max(4, Math.min(246, oy - hy * S)).toFixed(1)}" r="5" fill="#FFB020" stroke="#1B1300" stroke-width="1.5"/></svg></div>
+      <div class="grid3">${[['Verteks', `(${AM.n(r2(hx))}, ${AM.n(r2(hy))})`], ['b² − 4ac', AM.n(D)], ['Punca', D > 0 ? '2 nyata' : D === 0 ? '1 (sama)' : 'Tiada']].map(([k, v]) => `<div class="card" style="padding:10px;gap:2px"><span class="mut sm" style="font-weight:700">${k}</span><b style="font-size:14px">${v}</b></div>`).join('')}</div>
+      <div class="card" style="gap:4px">${[['a', -3, 3], ['b', -6, 6], ['c', -6, 6]].map(([k, mn, mx]) => `<label class="row" style="font-weight:700;font-size:14px"><span style="width:56px">${k} = ${AM.n(GR[k])}</span><input type="range" min="${mn}" max="${mx}" step="1" value="${GR[k]}" data-gr="${k}" aria-label="Nilai ${k}"></label>`).join('')}</div>
+      <div class="card" style="background:var(--pri2);border:0;color:var(--pri3);font-size:13px;line-height:1.45">${a > 0 ? 'a > 0: graf ∪ dan verteks ialah titik minimum.' : 'a < 0: graf ∩ dan verteks ialah titik maksimum.'} ${D < 0 ? 'b² − 4ac < 0, graf tidak menyentuh paksi-x.' : D === 0 ? 'b² − 4ac = 0, graf menyentuh paksi-x di satu titik.' : 'b² − 4ac > 0, graf memotong paksi-x di dua titik.'}</div>
+    </div>` + nav('graf');
+  };
+
+  /* ---------------- Akaun dan guru ---------------- */
+  V.akaun = () => `${top('Akaun', esc(P.name || 'Pelajar'), '')}
+    <div class="wrap">
+      <div class="card"><div class="row sp"><span><b>${P.form === 4 ? 'Tingkatan 4' : 'Tingkatan 5'}</b><br><span class="mut sm">${LOCAL ? 'Tanpa akaun · disimpan dalam peranti ini' : esc(U.email || '')}</span></span><a class="btn o" style="width:auto;padding:8px 12px;font-size:13px" href="#/daftar/ubah">Ubah</a></div></div>
+      <div class="card"><h2>Kelas</h2>${LOCAL ? '<span class="mut">Log masuk dengan Google untuk menyertai kelas guru.</span>' : P.classCode ? `<span class="mut">Anda dalam kelas <b>${esc(P.classCode)}</b>. Guru anda boleh melihat ringkasan kemajuan anda.</span><button class="btn o" data-act="leaveClass">Keluar kelas</button>` : `<span class="mut">Masukkan kod kelas daripada guru anda.</span><div class="row"><input class="inp" id="clsCode" maxlength="6" placeholder="Contoh: K7Q2MX" style="text-transform:uppercase"><button class="btn" style="width:auto" data-act="joinClass">Sertai</button></div>`}</div>
+      ${LOCAL ? '' : `<div class="card"><h2>Guru</h2><span class="mut">Cipta kelas dan lihat kemajuan murid anda.</span><a class="btn o" href="#/guru">Papan pemuka guru</a></div>`}
+      ${LOCAL ? '<button class="btn" data-act="google">Log masuk dengan Google</button>' : '<button class="btn o" data-act="logout">Log keluar</button>'}
+      <p class="mut sm">Kandungan mengikut DSKP KSSM Matematik Tambahan. Format jalan kerja dan pembahagian markah K/N ialah panduan, bukan skema rasmi SPM.</p>
+    </div>` + nav('akaun');
+
+  let GU = { classes: null, open: null, members: null };
+  V.guru = () => {
+    if (LOCAL || !FB) return `${top('Guru', 'Papan pemuka guru', '#/akaun')}<div class="wrap"><span class="mut">Log masuk dengan Google untuk menggunakan papan pemuka guru.</span></div>` + nav('akaun');
+    if (!GU.classes) { loadClasses(); return `${top('Guru', 'Papan pemuka guru', '#/akaun')}<div class="spin"></div>` + nav('akaun'); }
+    if (GU.open) {
+      const m = GU.members;
+      if (!m) return `${top('Kelas ' + esc(GU.open.id), esc(GU.open.name), '#/guru')}<div class="spin"></div>` + nav('akaun');
+      const keys = [...new Set([].concat(...m.map((x) => Object.keys(x.ch || {}))))].sort();
+      const avg = (k) => { const v = m.filter((x) => x.ch && x.ch[k] != null).map((x) => x.ch[k]); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0; };
+      const tot = (x) => { const v = Object.values(x.ch || {}); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0; };
+      const col = (p) => p >= 70 ? 'background:var(--ok);color:#fff' : p >= 45 ? 'background:#DCE2FA;color:var(--pri3)' : 'background:var(--bad2);color:var(--bad)';
+      const need = m.slice().sort((a, b) => tot(a) - tot(b)).slice(0, 5);
+      return `${top('Kelas · kod ' + esc(GU.open.id), esc(GU.open.name), '#/guru')}
+      <div class="wrap"><div class="card"><span class="mut">Kongsi kod <b style="font-size:18px;color:var(--ink);letter-spacing:.1em">${esc(GU.open.id)}</b> kepada murid. Mereka masukkan kod ini di Akaun → Kelas.</span></div>
+        <div class="grid2"><div class="card" style="gap:2px"><b style="font-size:20px">${m.length}</b><span class="mut sm">murid</span></div><div class="card" style="gap:2px"><b style="font-size:20px">${m.length ? Math.round(m.reduce((a, x) => a + tot(x), 0) / m.length) : 0}%</b><span class="mut sm">purata penguasaan</span></div></div>
+        ${keys.length ? `<div class="card"><div class="row sp"><h2>Peta haba bab</h2><span class="mut sm">purata penguasaan</span></div>${keys.map((k) => `<div class="heat"><span style="width:40px;font-weight:700;color:var(--mut)">T${k.replace('-', '·')}</span><span style="flex:1;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(chByKey[k] ? chByKey[k].name : k)}</span><span class="c" style="${col(avg(k))}">${Math.round(avg(k))}%</span></div>`).join('')}</div>` : ''}
+        <div class="card"><h2>Perlu perhatian</h2>${need.length ? need.map((x) => `<div class="row"><span class="num" style="width:34px;height:34px;border-radius:99px;background:var(--pri2);color:var(--pri);font-weight:800;font-size:13px;display:flex;align-items:center;justify-content:center">${esc((x.name || '?').slice(0, 2).toUpperCase())}</span><span style="flex:1"><b style="font-size:13px">${esc(x.name)}</b> <span class="mut sm">T${x.form} · ${Math.round(tot(x))}%</span><br><span class="mut sm">${(x.weak || []).length ? 'Lemah: ' + esc(x.weak.slice(0, 2).join(', ')) : 'Belum cukup data'}</span></span></div>`).join('') : '<span class="mut">Belum ada murid menyertai kelas ini.</span>'}</div>
+        <button class="btn o" data-act="guruRefresh">Muat semula</button></div>` + nav('akaun');
+    }
+    return `${top('Guru', 'Papan pemuka guru', '#/akaun')}
+    <div class="wrap"><div class="card"><h2>Cipta kelas baharu</h2><div class="row"><input class="inp" id="clsName" maxlength="40" placeholder="Contoh: 5 Sains 1"><button class="btn" style="width:auto" data-act="makeClass">Cipta</button></div></div>
+      <div class="h2">Kelas saya</div>${GU.classes.length ? GU.classes.map((c) => `<button class="ch" data-act="openClass" data-v="${esc(c.id)}"><span class="num">${esc(c.id.slice(0, 2))}</span><span class="nm"><b>${esc(c.name)}</b><span class="mut sm">Kod ${esc(c.id)}</span></span>${IC.go}</button>`).join('') : '<span class="mut">Belum ada kelas.</span>'}</div>` + nav('akaun');
+  };
+  function loadClasses() {
+    FB.db.collection('am_classes').where('teacher', '==', U.uid).get().then((s) => { GU.classes = s.docs.map((d) => Object.assign({ id: d.id }, d.data())); render(); }).catch(() => { GU.classes = []; toast('Kelas tidak dapat dimuat. Semak sambungan.'); render(); });
+  }
+  function openClass(id) {
+    GU.open = GU.classes.find((c) => c.id === id); GU.members = null; render();
+    FB.db.collection('am_classes').doc(id).collection('members').get().then((s) => { GU.members = s.docs.map((d) => d.data()); render(); }).catch(() => { GU.members = []; toast('Senarai murid tidak dapat dimuat.'); render(); });
+  }
+
+  V.notfound = () => `${top('', 'Halaman tidak dijumpai', '#/')}<div class="wrap"><a class="btn" href="#/">Ke laman utama</a></div>`;
+
+  /* ---------------- penghala ---------------- */
+  function route() {
+    const h = (location.hash || '#/').slice(2).split('/');
+    return { r: h[0] || '', a: h[1], b: h[2] };
+  }
+  function render() {
+    clearInterval(trTick);
+    if (!P) { app.className = 'nonav'; app.innerHTML = U === false ? V.login() : '<div class="spin"></div>'; return; }
+    if (!P.name) { app.className = 'nonav'; app.innerHTML = V.daftar(false); return; }
+    const { r, a, b } = route();
+    let html;
+    if (r === '') html = V.home();
+    else if (r === 'bab') html = V.bab(a);
+    else if (r === 'nota') html = V.nota(a, b);
+    else if (r === 'latihan') html = V.latihan();
+    else if (r === 'trial') html = a === 'run' ? V.trialRun() : V.trial();
+    else if (r === 'graf') html = V.graf();
+    else if (r === 'akaun') html = V.akaun();
+    else if (r === 'guru') html = V.guru();
+    else if (r === 'daftar') html = V.daftar(true);
+    else html = V.notfound();
+    app.className = (r === 'latihan' || (r === 'trial' && a === 'run' && TR && !TR.done) || r === 'daftar') ? 'nonav' : '';
+    app.innerHTML = html;
+    if (r === 'trial' && a === 'run' && TR && !TR.done) {
+      const tick = () => { const left = Math.max(0, TR.end - Date.now()), el = document.getElementById('trT'); if (el) el.textContent = Math.floor(left / 3600000) + ':' + String(Math.floor(left / 60000) % 60).padStart(2, '0') + ':' + String(Math.floor(left / 1000) % 60).padStart(2, '0'); if (!left) { toast('Masa tamat. Kertas dihantar.'); trialSubmit(); } };
+      tick(); trTick = setInterval(tick, 1000);
+    }
+  }
+  let lastRoute = '';
+  window.addEventListener('hashchange', () => { const k = location.hash; if (k !== lastRoute) { lastRoute = k; if (!/^#\/daftar/.test(k)) V._df = null; homeEdit = false; render(); window.scrollTo(0, 0); } });
+
+  /* ---------------- tindakan ---------------- */
+  const ACT = {
+    google: () => signIn(),
+    local: () => { LOCAL = true; U = { uid: 'local' }; ls.set('am.mode', 'local'); P = ls.get(pkey(), null) || blank(''); render(); },
+    dfForm: (d) => { V._df.name = document.getElementById('dfName').value; V._df.form = +d.v; render(); },
+    dfCh: (d) => { V._df.name = document.getElementById('dfName').value; const T = V._df.t[String(V._df.form)], n = +d.v, i = T.indexOf(n); if (i >= 0) T.splice(i, 1); else T.push(n); render(); },
+    dfSave: () => {
+      const nm = document.getElementById('dfName').value.trim().slice(0, 40);
+      if (!nm) { toast('Sila isi nama panggilan.'); document.getElementById('dfName').focus(); return; }
+      const f = V._df; P.name = nm; P.form = f.form; P.taught = { '4': f.t['4'].sort((a, b) => a - b), '5': f.t['5'].sort((a, b) => a - b) };
+      V._df = null; homeForm = P.form; save(true); location.hash = '#/'; render(); toast('Profil disimpan');
+    },
+    homeForm: (d) => { homeForm = +d.v; homeEdit = false; render(); },
+    homeEdit: () => { homeEdit = !homeEdit; if (!homeEdit) save(); render(); },
+    toggleTaught: (d) => { const T = P.taught[d.f] || (P.taught[d.f] = []), n = +d.v, i = T.indexOf(n); if (i >= 0) T.splice(i, 1); else T.push(n); T.sort((a, b) => a - b); render(); },
+    start: (d) => srcStart(d.src),
+    quit: () => { SES = null; },
+    pick: (d) => { const it = SES.items[SES.i]; if (it.checked) return; it.pick = +d.v; render(); },
+    hint: () => { SES.items[SES.i].hint = true; render(); },
+    check: () => {
+      const it = SES.items[SES.i]; if (it.pick == null) { toast('Pilih satu jawapan dahulu.'); return; }
+      it.checked = true; record(it.gid, !!it.data.opts[it.pick].ok); save(); render();
+    },
+    nextStep: () => { SES.items[SES.i].step++; render(); },
+    allSteps: () => { const it = SES.items[SES.i]; it.step = it.data.steps.length; render(); },
+    retry: () => { SES.items[SES.i] = makeItem(genById[SES.items[SES.i].gid]); render(); window.scrollTo(0, 0); },
+    next: () => { if (SES.i + 1 < SES.items.length) SES.i++; else { SES.done = true; bumpStreak(); save(true); } render(); window.scrollTo(0, 0); },
+    again: () => { const gs = SES.items.map((it) => genById[it.gid]); startSession(SES.kind, SES.title, gs, SES.back); },
+    trPaper: (d) => { TS.paper = +d.v; render(); },
+    trFocus: (d) => { TS.focus = d.v; render(); },
+    trSel: (d) => { TS.sel[d.k] = !TS.sel[d.k]; render(); },
+    trAll: (d) => { chapters(+d.f).forEach((c) => { TS.sel[CHK(c)] = d.v === '1'; }); render(); },
+    trMake: () => trialMake(),
+    trPick: (d) => { TR.items[TR.i].pick = +d.v; render(); },
+    trGo: (d) => { TR.i = +d.v; render(); window.scrollTo(0, 0); },
+    trPrev: () => { if (TR.i) TR.i--; render(); window.scrollTo(0, 0); },
+    trNext: () => { TR.i++; render(); window.scrollTo(0, 0); },
+    trSubmit: () => { const un = TR.items.filter((x) => x.pick == null).length; if (un && !confirm(un + ' soalan belum dijawab. Hantar juga?')) return; trialSubmit(); window.scrollTo(0, 0); },
+    trView: (d) => { TR.view = TR.view === +d.v ? -1 : +d.v; render(); },
+    trNew: () => { TR = null; location.hash = '#/trial'; },
+    joinClass: () => {
+      const code = (document.getElementById('clsCode').value || '').trim().toUpperCase();
+      if (!/^[A-Z0-9]{6}$/.test(code)) { toast('Kod kelas mesti 6 aksara.'); return; }
+      FB.db.collection('am_classes').doc(code).get().then((s) => { if (!s.exists) { toast('Kod kelas tidak dijumpai.'); return; } P.classCode = code; save(true); render(); toast('Anda telah menyertai kelas ' + (s.data().name || code)); }).catch(() => toast('Tidak dapat menyemak kod. Cuba lagi.'));
+    },
+    leaveClass: () => { if (!confirm('Keluar daripada kelas ini?')) return; const c = P.classCode; P.classCode = ''; save(true); FB.db.collection('am_classes').doc(c).collection('members').doc(U.uid).delete().catch(() => {}); render(); },
+    makeClass: () => {
+      const nm = (document.getElementById('clsName').value || '').trim().slice(0, 40); if (!nm) { toast('Isi nama kelas.'); return; }
+      const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let code = ''; for (let i = 0; i < 6; i++) code += A[Math.floor(Math.random() * A.length)];
+      FB.db.collection('am_classes').doc(code).set({ teacher: U.uid, name: nm, createdAt: firebase.firestore.FieldValue.serverTimestamp() }).then(() => { GU.classes = null; toast('Kelas dicipta. Kod: ' + code); render(); }).catch(() => toast('Kelas tidak dapat dicipta. Cuba lagi.'));
+    },
+    openClass: (d) => openClass(d.v),
+    guruRefresh: () => openClass(GU.open.id),
+    logout: () => { if (!confirm('Log keluar?')) return; FB.auth.signOut(); }
+  };
+  app.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-act]'); if (!b || !app.contains(b)) return;
+    const f = ACT[b.dataset.act]; if (!f) return;
+    if (b.tagName === 'BUTTON' || b.dataset.act !== 'quit') e.preventDefault();
+    f(b.dataset, b);
+  });
+  app.addEventListener('input', (e) => { const k = e.target.dataset && e.target.dataset.gr; if (!k) return; let v = +e.target.value; if (k === 'a' && v === 0) v = 1; GR[k] = v; const y = window.scrollY; render(); window.scrollTo(0, y); const el = app.querySelector(`[data-gr="${k}"]`); if (el) el.focus(); });
+  window.addEventListener('popstate', () => { if (route().r === 'latihan' && !SES) location.hash = '#/'; });
+
+  /* ---------------- Firebase ---------------- */
+  function loadJS(src) { return new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }
+  async function signIn() {
+    if (!FB) { toast('Sambungan log masuk tidak tersedia. Semak internet.'); return; }
+    const pv = new firebase.auth.GoogleAuthProvider();
+    try { await FB.auth.signInWithPopup(pv); }
+    catch (e) {
+      if (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment' || e.code === 'auth/cancelled-popup-request') FB.auth.signInWithRedirect(pv);
+      else if (e.code !== 'auth/popup-closed-by-user') { const el = document.getElementById('lerr'); if (el) el.textContent = 'Log masuk gagal (' + (e.code || 'ralat') + '). Cuba lagi.'; }
+    }
+  }
+  async function boot() {
+    U = null;
+    if (ls.get('am.mode', '') === 'local') ACT.local(); else render();
+    if (!CFG.firebase) { if (!LOCAL) { U = false; render(); } return; }
+    try { for (const m of ['app', 'auth', 'firestore']) await loadJS(`https://www.gstatic.com/firebasejs/${FBV}/firebase-${m}-compat.js`); }
+    catch (e) { if (!LOCAL) { U = false; render(); toast('Tiada sambungan. Anda boleh teruskan tanpa akaun.'); } return; }
+    firebase.initializeApp(CFG.firebase);
+    FB = { auth: firebase.auth(), db: firebase.firestore() };
+    try { FB.db.enablePersistence({ synchronizeTabs: true }).catch(() => {}); } catch (e) {}
+    FB.auth.onAuthStateChanged(async (user) => {
+      if (LOCAL && !user) return;
+      if (!user) { U = false; P = null; render(); return; }
+      LOCAL = false; U = user; ls.set('am.mode', '');
+      P = ls.get(pkey(), null);
+      render();
+      try {
+        const s = await FB.db.collection('am_users').doc(user.uid).get();
+        if (s.exists) {
+          const d = s.data(); P = Object.assign(blank(''), d, { _created: true }); delete P.createdAt; delete P.updatedAt;
+          // gabung kemajuan tempatan yang lebih baharu
+          const loc = ls.get(pkey(), null);
+          if (loc && loc.skills) Object.keys(loc.skills).forEach((id) => { const a = loc.skills[id], b = P.skills[id]; if (!b || (a.a || 0) > (b.a || 0)) P.skills[id] = a; });
+        } else {
+          const local = ls.get('am.p.local', null);
+          P = local && local.name ? Object.assign(blank(''), local) : (P || blank(''));
+          if (!P.name && user.displayName) P.name = '';
+        }
+        ls.set(pkey(), P);
+        if (P.name) save(true);
+      } catch (e) { if (!P) P = blank(''); }
+      homeForm = P.form; render();
+    });
+  }
+  boot();
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    const had = !!navigator.serviceWorker.controller; let reloaded = false;
+    window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').then((reg) => { document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); }); }).catch(() => {}); });
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had || reloaded) return; if (SES || (TR && !TR.done)) return; reloaded = true; location.reload(); });
+  }
+})();

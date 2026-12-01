@@ -165,3 +165,5 @@ svg text{font-family:inherit}
 .vdot.off{background:#98A2B3}
 .vdot.talk{box-shadow:0 0 0 4px #A6F4C5,0 0 0 7px #D1FADF}
 .voicecard{order:1}
+.offboard{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;aspect-ratio:4/3;background:#F9FAFB;border:1.5px dashed #D0D5DD;border-radius:14px;padding:20px}
+.offdot{width:14px;height:14px;border-radius:99px;background:#98A2B3;box-shadow:0 0 0 5px #EAECF0}

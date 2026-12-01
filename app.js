@@ -683,7 +683,7 @@
     BD.unsubC = ref.onSnapshot((snap) => {
       if (!BD || BD.code !== code) return;
       if (!snap.exists) { BD.err = 'Kelas tidak dijumpai.'; render(); return; }
-      const prev = BD.cls; BD.cls = snap.data(); BD.page = BD.cls.page || 1;
+      const prev = BD.cls; BD.cls = snap.data(); BD.page = BD.cls.page || 1; strokeSub();
       if (VC && VC.code === code && VC.role === 'murid') {
         if (!BD.cls.live) { vcLeave(true); toast('Kelas maya tamat. Suara ditutup.'); }
         else if ((BD.cls.muteAt || 0) > VC.muteAt) { VC.muteAt = BD.cls.muteAt; if (!VC.mute) { vcSetMute(true); toast('Guru membisukan semua murid.'); } }
@@ -697,12 +697,18 @@
       BD.chat = qs.docs.map((d) => { const x = d.data(); return { id: d.id, uid: x.uid, name: x.name, role: x.role, text: x.text, t: x.t && x.t.toMillis ? x.t.toMillis() : Date.now() }; }).reverse();
       chatShow();
     }, () => {});
-    BD.unsubS = ref.collection('strokes').onSnapshot((qs) => {
-      if (!BD || BD.code !== code) return;
-      const m = {}; qs.docs.forEach((d) => { m[d.id] = d.data(); });
-      Object.keys(BD.strokes).forEach((k) => { if (BD.strokes[k]._pend && !m[k]) m[k] = BD.strokes[k]; });
-      BD.strokes = m; drawBoard();
-    }, () => { if (BD) { BD.err = 'Papan tidak dapat dimuat. Pastikan anda ahli kelas ini.'; render(); } });
+  }
+  const boardOn = () => BD && BD.cls && (BD.cls.live || BD.cls.teacher === U.uid || ADMIN);
+  function strokeSub() {
+    if (!BD || !BD.cls) return; const code = BD.code;
+    if (boardOn() && !BD.unsubS) {
+      BD.unsubS = FB.db.collection('am_classes').doc(code).collection('strokes').onSnapshot((qs) => {
+        if (!BD || BD.code !== code) return;
+        const m = {}; qs.docs.forEach((d) => { m[d.id] = d.data(); });
+        Object.keys(BD.strokes).forEach((k) => { if (BD.strokes[k]._pend && !m[k]) m[k] = BD.strokes[k]; });
+        BD.strokes = m; drawBoard();
+      }, () => { if (!BD) return; BD.unsubS = null; if (!boardOn()) return; BD.err = 'Papan tidak dapat dimuat. Pastikan anda ahli kelas ini.'; render(); });
+    } else if (!boardOn() && BD.unsubS) { BD.unsubS(); BD.unsubS = null; BD.strokes = {}; }
   }
   const isTeach = () => BD && BD.cls && BD.cls.teacher === U.uid;
   const canWatch = () => BD && BD.cls && (BD.cls.teacher === U.uid || ADMIN);
@@ -738,11 +744,13 @@
         <span class="row" style="gap:6px;margin-left:auto"><button class="btn o" style="${sb}" data-act="bdPage" data-v="-1" ${BD.page > 1 ? '' : 'disabled'} aria-label="Halaman sebelum">‹</button><b style="font-size:13px;white-space:nowrap">Hal ${BD.page} / ${pages}</b><button class="btn o" style="${sb}" data-act="bdPage" data-v="1" aria-label="Halaman seterusnya">›</button></span>
         <button class="btn o" style="${sb}" data-act="bdFs">Skrin penuh</button>
       </div>
+      ${c.live ? '' : '<div class="solo-q" style="background:#FFFAEB"><b>Papan luar talian.</b> Murid tidak nampak papan sehingga kelas maya dimulakan.</div>'}
       ${c.q ? `<div class="solo-q"><b style="color:var(--pri)">Soalan:</b> ${esc(c.q)}</div>` : ''}
       <div id="bdWrap" style="position:relative;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;touch-action:none;margin:0 auto;width:100%"><canvas id="bd" style="display:block;width:100%;cursor:crosshair" aria-label="Papan putih kelas"></canvas></div>
       <span class="mut sm center" id="soloHint">${BD.penOnly ? 'Mod pen: sentuhan jari diabaikan' : 'Peranti ini papan tulis sahaja. Google Meet dan kehadiran di peranti guru yang satu lagi.'}${window.innerHeight > window.innerWidth ? '<br><b>Pusingkan tablet ke melintang untuk papan yang lebih besar.</b>' : ''}</span>
     </div>`;
   };
+  const offTxt = (c) => (c.liveAt && !(c.next && c.next > ((c.liveAt.toMillis && c.liveAt.toMillis()) || 0))) ? 'Kelas maya telah ditamatkan' : 'Kelas maya belum bermula';
   V.papan = (code, mode) => {
     if (LOCAL || !FB) return `${top('Kelas maya', 'Papan kelas', '#/')}<div class="wrap"><span class="mut">Log masuk dengan Google untuk menyertai kelas maya.</span></div>` + nav('');
     boardOpen(code);
@@ -758,9 +766,9 @@
     <div class="wrap room ${BD.full ? 'full' : ''}" style="gap:10px"><div class="room-main">
       <div class="row sp">${live}<span class="row" style="gap:6px">${T ? `<button class="btn o" style="width:auto;padding:6px 10px;font-size:13px" data-act="bdPage" data-v="-1" ${BD.page > 1 ? '' : 'disabled'} aria-label="Halaman sebelum">‹</button>` : ''}<b style="font-size:13px">Halaman ${BD.page}${T ? ' / ' + pages : ''}</b>${T ? `<button class="btn o" style="width:auto;padding:6px 10px;font-size:13px" data-act="bdPage" data-v="1" aria-label="Halaman seterusnya">›</button>` : ''}</span></div>
       ${T || (ADMIN && c.live) ? (c.live ? `<button class="btn" style="background:#B42318" data-act="bdEnd">Tamat kelas maya</button>` : T ? `<button class="btn g" data-act="bdStart">Mula kelas maya</button>` : '') : ''}
-      ${!T && !c.live ? '<div class="tip" style="padding:10px 12px"><span style="font-size:13px">Kelas maya belum bermula. Halaman ini akan dikemas kini secara langsung apabila guru memulakan kelas.</span></div>' : ''}
-      <div class="row sp" style="gap:8px">${T ? `<span class="mut sm">${BD.penOnly ? 'Mod pen: sentuhan jari diabaikan' : 'Tulis dengan jari atau pen stylus'}</span>` : '<span></span>'}<span class="row" style="gap:6px">${VC && VC.code === code ? `<button class="btn ${VC.mute ? 'g' : 'o'}" id="bdMicBtn" style="width:auto;padding:6px 12px;font-size:13px" data-act="vcMute">${VC.mute ? 'Buka mik' : 'Bisu'}</button>` : ''}<button class="btn ${BD.chatOpen ? 'o' : ''}" id="bdChatBtn" style="width:auto;padding:6px 12px;font-size:13px" data-act="bdChat">Chat kelas</button><button class="btn o" style="width:auto;padding:6px 12px;font-size:13px" data-act="bdFull">${BD.full ? 'Keluar skrin penuh' : 'Skrin penuh'}</button></span></div>
-      <div id="bdWrap" style="position:relative;background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden;touch-action:${T ? 'none' : 'auto'}"><canvas id="bd" style="display:block;width:100%;cursor:${T ? 'crosshair' : 'default'}" aria-label="Papan putih kelas"></canvas></div></div><div class="room-side">${chatBox()}<div class="side-extra">
+      ${c.live ? '' : T || ADMIN ? `<div class="tip" style="padding:10px 12px;background:#FFFAEB;border-color:#FEC84B"><span style="font-size:13px"><b>Papan luar talian.</b> ${T ? 'Murid tidak nampak papan ini sehingga anda tekan Mula kelas maya. Anda boleh sediakan tulisan dahulu.' : 'Murid tidak nampak papan ini kerana kelas maya tidak berlangsung.'}</span></div>` : ''}
+      <div class="row sp" style="gap:8px">${T ? `<span class="mut sm">${BD.penOnly ? 'Mod pen: sentuhan jari diabaikan' : 'Tulis dengan jari atau pen stylus'}</span>` : '<span></span>'}<span class="row" style="gap:6px">${VC && VC.code === code ? `<button class="btn ${VC.mute ? 'g' : 'o'}" id="bdMicBtn" style="width:auto;padding:6px 12px;font-size:13px" data-act="vcMute">${VC.mute ? 'Buka mik' : 'Bisu'}</button>` : ''}<button class="btn ${BD.chatOpen ? 'o' : ''}" id="bdChatBtn" style="width:auto;padding:6px 12px;font-size:13px" data-act="bdChat">Chat kelas</button>${boardOn() ? `<button class="btn o" style="width:auto;padding:6px 12px;font-size:13px" data-act="bdFull">${BD.full ? 'Keluar skrin penuh' : 'Skrin penuh'}</button>` : ''}</span></div>
+      ${boardOn() ? `<div id="bdWrap" style="position:relative;background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden;touch-action:${T ? 'none' : 'auto'}"><canvas id="bd" style="display:block;width:100%;cursor:${T ? 'crosshair' : 'default'}" aria-label="Papan putih kelas"></canvas></div>` : `<div class="offboard"><span class="offdot"></span><b style="font-size:17px">${offTxt(c)}</b><span class="mut sm">Papan putih luar talian. Ia akan dibuka secara automatik apabila guru memulakan kelas maya; tidak perlu muat semula halaman.</span></div>`}</div><div class="room-side">${chatBox()}<div class="side-extra">
       ${schedCard(c, code, T)}
       ${T ? `<div class="card" style="gap:8px"><button class="row sp" data-act="bdSet" aria-expanded="${!!BD.setOpen}" style="border:0;background:none;padding:0;width:100%;text-align:left"><h2>Tetapan kelas</h2><span class="lnk" style="padding:0">${BD.setOpen ? 'Tutup' : 'Buka'}</span></button>
         ${BD.setOpen ? `<label class="f">Tarikh dan masa kelas seterusnya<input class="inp" type="datetime-local" id="bdNext" value="${c.next ? new Date(c.next - new Date(c.next).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : ''}"></label>
@@ -785,7 +793,7 @@
         ${pages > 1 ? '<button class="lnk" style="color:#B42318;align-self:center" data-act="bdClearAll">Kosongkan semua halaman</button>' : ''}`;
       if (BD.picker) h += `<div class="card" style="gap:8px"><h2>Papar soalan pada papan</h2><select class="inp" id="bdCh">${CH.map((x) => `<option value="${CHK(x)}">T${x.form} Bab ${x.n} · ${esc(x.name)}</option>`).join('')}</select><button class="btn" data-act="bdQ">Papar soalan rawak</button></div>`;
     }
-    if (!T) h += `<span class="mut sm center">${ADMIN && !T ? 'Mod pantau admin: anda melihat papan tanpa mengganggu kelas.' : 'Anda sedang melihat papan guru secara langsung.'}</span>`;
+    if (!T && (ADMIN || c.live)) h += `<span class="mut sm center">${ADMIN ? 'Mod pantau admin: anda melihat papan tanpa mengganggu kelas.' : 'Anda sedang melihat papan guru secara langsung.'}</span>`;
 
     h += `<div class="card voicecard" id="bdVoice" style="gap:8px">${voiceCard()}</div>`;
     if (canWatch()) h += '<div class="card" id="bdPres" style="gap:8px"><span class="mut sm">Memuat senarai kehadiran…</span></div>';

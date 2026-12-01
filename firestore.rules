@@ -105,9 +105,10 @@ service cloud.firestore {
           && request.resource.data.d is string && request.resource.data.d.size() <= 20000;
         allow delete: if signedIn() && (resource.data.to == request.auth.uid || resource.data.from == request.auth.uid);
       }
-      // Papan putih kelas maya: guru menulis, ahli kelas membaca
+      // Papan putih kelas maya: guru menulis; ahli kelas membaca hanya semasa kelas maya berlangsung
       match /strokes/{id} {
-        allow read: if signedIn() && (isAdmin() || clsTeacher(code) || clsMember(code));
+        allow read: if signedIn() && (isAdmin() || clsTeacher(code)
+          || (clsMember(code) && get(/databases/$(database)/documents/am_classes/$(code)).data.live == true));
         allow create: if signedIn() && (isAdmin() || clsTeacher(code))
           && request.resource.data.keys().hasOnly(['pts', 'c', 'w', 'p', 't'])
           && request.resource.data.pts is string && request.resource.data.pts.size() <= 20000

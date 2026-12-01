@@ -107,3 +107,43 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:70
 @keyframes sp{to{transform:rotate(360deg)}}
 input[type=range]{width:100%;accent-color:var(--pri);height:28px}
 svg text{font-family:inherit}
+
+.brand{display:none}
+.chgrid{display:flex;flex-direction:column;gap:8px}
+.room{display:flex;flex-direction:column}
+.room-main,.room-side{display:flex;flex-direction:column;gap:10px;min-width:0}
+.room.full{position:fixed;inset:0;z-index:30;background:var(--bg);padding:10px 14px;overflow:auto;max-width:none}
+.room.full #bdWrap{margin:0 auto;width:100%}
+/* Tablet */
+@media (min-width:700px){
+  #app{max-width:860px}
+  .chgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .wrap{padding-left:28px;padding-right:28px}
+  .top{padding-left:28px;padding-right:28px}
+  .q{font-size:17px}
+}
+/* Desktop dan tablet melintang: menu di sisi */
+@media (min-width:1000px){
+  #app{max-width:1180px;padding-left:220px;padding-bottom:30px}
+  #app.nonav{padding-left:0;max-width:820px}
+  .nav{top:0;bottom:0;right:auto;width:210px;border-top:0;border-right:1px solid var(--line);padding:22px 12px;align-items:flex-start}
+  .nav div{display:flex;flex-direction:column;gap:4px}
+  .nav a{flex-direction:row;justify-content:flex-start;gap:12px;font-size:14px;padding:11px 14px;border-radius:10px}
+  .nav a.on{background:var(--pri2)}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px;padding:0 8px 18px}
+  .brand span{width:34px;height:34px;border-radius:10px;background:var(--pri);color:#fff;display:flex;align-items:center;justify-content:center}
+  .stick{bottom:0}
+  .room{flex-direction:row;align-items:flex-start;gap:16px}
+  .room-main{flex:1}
+  .room-side{width:340px;flex:none;position:sticky;top:12px}
+  .room.full .room-side{width:300px}
+}
+@media (min-width:1300px){
+  .chgrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media (min-width:1000px) and (max-height:820px){ .room.full .room-side{max-height:calc(100vh - 24px);overflow:auto} }
+.side-extra{display:flex;flex-direction:column;gap:10px}
+.room.full .side-extra{display:none}
+.room-side>*{order:1}
+.room-side>.side-extra{order:2}
+.room-side>#bdPres{order:3}

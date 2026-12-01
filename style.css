@@ -167,3 +167,7 @@ svg text{font-family:inherit}
 .voicecard{order:1}
 .offboard{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;aspect-ratio:4/3;background:#F9FAFB;border:1.5px dashed #D0D5DD;border-radius:14px;padding:20px}
 .offdot{width:14px;height:14px;border-radius:99px;background:#98A2B3;box-shadow:0 0 0 5px #EAECF0}
+.sch{display:flex;flex-direction:column;gap:6px;padding:8px 0;border-top:1px solid #EEF0F5}
+.sch.batal b{text-decoration:line-through;color:#98A2B3}
+.sch.old{opacity:.7}
+.schform{display:flex;flex-direction:column;gap:8px;background:#F8F9FC;border:1px solid var(--line);border-radius:12px;padding:10px}

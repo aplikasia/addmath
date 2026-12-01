@@ -210,6 +210,7 @@
     let h = `<div class="top" style="padding-top:20px"><div style="flex:1"><div class="mut" style="font-size:13px">${greet},</div><h1 style="font-size:22px">${esc(P.name || 'Pelajar')}</h1><div class="mut sm" style="font-weight:600">${P.teacher ? 'Akaun guru' : P.form === 4 ? 'Tingkatan 4' : 'Tingkatan 5 · calon SPM'}</div></div><span class="streak">${IC.fire}${streakN()} hari</span></div>
     <div class="wrap">
       ${MYCLS && MYCLS.live ? `<a class="ch" href="#/papan/${esc(MYCLS.id)}" style="background:var(--ok2);border:1.5px solid var(--ok)"><span class="num" style="background:var(--ok);color:#fff">●</span><span class="nm"><b>Kelas maya sedang berlangsung</b><span class="sm" style="color:var(--ok)">${esc(MYCLS.name || '')} · tekan untuk lihat papan</span></span>${IC.go}</a>${MYCLS.meet ? `<a class="btn g" href="${esc(MYCLS.meet)}" target="_blank" rel="noopener">Sertai video (Google Meet)</a>` : ''}` : ''}
+      ${MYCLS && !MYCLS.live && MYCLS.batal && MYCLS.batal > Date.now() - 3600000 && (!MYCLS.next || MYCLS.batal < MYCLS.next) ? `<div class="card" style="gap:4px;border-color:#FDA29B;background:#FEF3F2"><span class="k" style="font-size:12px;font-weight:700;letter-spacing:.06em;color:#B42318">KELAS DIBATALKAN</span><b style="font-size:15px">${esc(fmtWhen(MYCLS.batal))}</b><span class="mut sm">Guru telah membatalkan kelas maya ini.</span></div>` : ''}
       ${MYCLS && !MYCLS.live && MYCLS.next && MYCLS.next + (MYCLS.dur || 60) * 60000 > Date.now() ? schedCard(MYCLS, MYCLS.id, false) : ''}
       ${P.teacher ? `<a class="ch" href="#/guru" style="background:var(--pri2);border:1.5px solid var(--pri)"><span class="num" style="background:var(--pri);color:#fff">${IC.user}</span><span class="nm"><b>Papan pemuka guru</b><span class="mut sm">Kelas, kod kelas dan kemajuan murid</span></span>${IC.go}</a>` : ''}
       <div class="hero"><span class="k">LATIHAN HARI INI</span><b>10 soalan · kira-kira 15 minit</b>
@@ -489,6 +490,7 @@
         return `<div class="card" style="gap:6px"><h2>Murid dalam kelas (${mem.length})</h2>${mem.map((u) => `<div class="row" style="border-top:1px solid #EEF0F5;padding-top:6px"><span style="flex:1;font-size:13px"><b>${esc(u.name || u.id)}</b> <span class="mut sm">T${u.form || '?'}</span></span><button class="lnk" style="color:var(--bad)" data-act="adRmMember" data-v="${esc(u.id)}">Keluarkan</button></div>`).join('') || '<span class="mut">Belum ada murid.</span>'}
           <div class="row" style="padding-top:6px"><select class="inp" id="kAdd" style="flex:1;min-width:0"><option value="">Pilih murid untuk dimasukkan</option>${others.map((u) => `<option value="${esc(u.id)}">${esc(u.name || u.id)}${u.classCode ? ' (kini ' + esc(u.classCode) + ')' : ''}</option>`).join('')}</select><button class="btn" style="width:auto" data-act="adAddMember" data-v="${esc(c.id)}">Tambah</button></div>
           <span class="mut sm">Tingkatan murid akan diselaraskan dengan tingkatan kelas.</span></div>`; })()}
+      ${isNew ? '' : schedCardFull(c.id)}
       ${!isNew && c.meet ? `<div class="card" style="gap:4px"><h2>Google Meet kelas</h2><a class="lnk" style="text-align:left" href="${esc(c.meet)}" target="_blank" rel="noopener">${esc(c.meet)}</a></div>` : ''}
       ${isNew ? '' : `<a class="btn o" href="#/guru/${esc(c.id)}">Lihat kemajuan murid</a><a class="btn o" href="#/papan/${esc(c.id)}">Pantau kelas maya</a><button class="btn" style="background:#B42318" data-act="adDelClass" data-v="${esc(c.id)}">Padam kelas</button>`}
     </div>` + nav('akaun');
@@ -510,6 +512,67 @@
   function inviteText(c, code) {
     return 'Jemputan kelas maya AddMath\nKelas: ' + (c.name || '') + (c.note ? '\nTopik: ' + c.note : '') + (c.next ? '\nMasa: ' + fmtWhen(c.next) + ' (' + (c.dur || 60) + ' minit)' : '') + (c.meet ? '\nVideo (Google Meet): ' + c.meet : '') + '\nPapan kelas: ' + APPURL + '#/papan/' + code + '\n\nBuka app AddMath dan log masuk sebelum kelas bermula.';
   }
+
+  /* ---------------- Jadual kelas: senarai sesi (tambah, edit, batal, padam) ---------------- */
+  let SCH = null;
+  const schCls = () => (BD && SCH && BD.code === SCH.code && BD.cls) || (AD.classes && SCH && AD.classes.find((x) => x.id === SCH.code)) || null;
+  const schCanEdit = (code) => ADMIN || (BD && BD.code === code && isTeach());
+  const schEnd = (x) => x.at + (x.dur || 60) * 60000;
+  function schedWatch(code) {
+    if (SCH && SCH.code === code) return;
+    if (SCH && SCH.unsub) SCH.unsub();
+    SCH = { code, list: null, edit: null };
+    SCH.unsub = FB.db.collection('am_classes').doc(code).collection('sched').onSnapshot((qs) => {
+      if (!SCH || SCH.code !== code) return;
+      SCH.list = qs.docs.map((d) => Object.assign({ id: d.id }, d.data())).filter((x) => x.at).sort((a, b) => a.at - b.at);
+      schedMirror(); schedShow();
+    }, () => { if (SCH && SCH.code === code) { SCH.list = []; SCH.err = true; schedShow(); } });
+  }
+  function schedStop() { if (SCH && SCH.unsub) SCH.unsub(); SCH = null; }
+  function schedMirror() {
+    const c = schCls(); if (!c || !schCanEdit(SCH.code) || !SCH.list) return;
+    const now = Date.now();
+    if (!SCH.list.length && c.next && c.next + (c.dur || 60) * 60000 > now && !SCH.migrated) {
+      SCH.migrated = true;
+      FB.db.collection('am_classes').doc(SCH.code).collection('sched').doc().set({ at: Math.round(c.next), dur: c.dur || 60, note: c.note || '', status: 'aktif', by: U.uid, upd: Date.now() }).catch(() => {});
+      return;
+    }
+    const up = SCH.list.filter((x) => schEnd(x) > now);
+    const nx = up.find((x) => x.status !== 'batal'), bt = up.find((x) => x.status === 'batal');
+    const want = { next: nx ? nx.at : 0, dur: nx ? nx.dur || 60 : c.dur || 60, note: nx ? nx.note || '' : '', batal: bt ? bt.at : 0 };
+    if (want.next !== (c.next || 0) || want.dur !== (c.dur || 60) || want.note !== (c.note || '') || want.batal !== (c.batal || 0)) {
+      Object.assign(c, want);
+      FB.db.collection('am_classes').doc(SCH.code).update(want).then(() => { GU.classes = null; }).catch(() => {});
+    }
+  }
+  const dtLocal = (t) => t ? new Date(t - new Date(t).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '';
+  function schedBody() {
+    if (!SCH) return '';
+    const code = SCH.code, ed = schCanEdit(code), c = schCls() || {};
+    if (SCH.list === null) return '<h2>Jadual kelas</h2><span class="mut sm">Memuat jadual…</span>';
+    const now = Date.now(), up = SCH.list.filter((x) => schEnd(x) > now), past = SCH.list.filter((x) => schEnd(x) <= now).slice(-3).reverse();
+    const row = (x, old) => {
+      const bt = x.status === 'batal', live = !bt && x.at <= now && schEnd(x) > now;
+      return `<div class="sch ${bt ? 'batal' : ''} ${old ? 'old' : ''}"><div class="row sp" style="gap:6px;align-items:flex-start"><div style="flex:1;min-width:0"><b style="font-size:14px">${esc(fmtWhen(x.at))}</b><div class="mut sm">${x.dur || 60} minit${x.note ? ' · ' + esc(x.note) : ''}</div></div>${bt ? '<span class="tag" style="background:#FEE4E2;color:#B42318">Dibatalkan</span>' : live ? '<span class="tag t4">Sekarang</span>' : old ? '<span class="tag t0">Selesai</span>' : `<span class="tag t3">${esc(untilTxt(x.at))}</span>`}</div>
+        ${ed && !old ? `<div class="row" style="gap:12px;flex-wrap:wrap"><button class="lnk" style="padding:0" data-act="schEdit" data-v="${esc(x.id)}">Edit</button><button class="lnk" style="padding:0;color:${bt ? 'var(--ok)' : '#B54708'}" data-act="schCancel" data-v="${esc(x.id)}">${bt ? 'Aktifkan semula' : 'Batalkan'}</button><button class="lnk" style="padding:0;color:#B42318" data-act="schDel" data-v="${esc(x.id)}">Padam</button></div>` : ''}
+        ${!ed && !bt && !old && x.at > now ? `<a class="lnk" style="padding:0;text-align:left" href="${esc(calLink({ name: c.name, meet: c.meet, next: x.at, dur: x.dur, note: x.note }, code))}" target="_blank" rel="noopener">Tambah ke kalendar (peringatan)</a>` : ''}</div>`;
+    };
+    const e = SCH.edit && SCH.edit !== 'new' ? SCH.list.find((x) => x.id === SCH.edit) : null;
+    const form = SCH.edit ? `<div class="schform"><b style="font-size:14px">${e ? 'Edit sesi kelas' : 'Tambah sesi kelas'}</b>
+      <label class="f">Tarikh dan masa<input class="inp" type="datetime-local" id="schAt" value="${e ? dtLocal(e.at) : ''}"></label>
+      <div class="grid2"><label class="f">Tempoh<select class="inp" id="schDur">${[30, 45, 60, 90, 120].map((m) => `<option value="${m}" ${((e && e.dur) || 60) === m ? 'selected' : ''}>${m} minit</option>`).join('')}</select></label>
+      ${e ? '<span></span>' : `<label class="f">Ulang setiap minggu<select class="inp" id="schRep">${[1, 2, 4, 6, 8, 10, 12].map((n) => `<option value="${n}">${n === 1 ? 'Sekali sahaja' : n + ' minggu'}</option>`).join('')}</select></label>`}</div>
+      <label class="f">Topik<input class="inp" id="schNote" maxlength="120" placeholder="Contoh: Bab 2 Fungsi Kuadratik" value="${esc((e && e.note) || '')}"></label>
+      <div class="grid2"><button class="btn o" data-act="schClose">Batal</button><button class="btn" data-act="schSave">Simpan</button></div></div>` : '';
+    return `<div class="row sp"><h2>Jadual kelas</h2>${ed && !SCH.edit ? '<button class="lnk" style="padding:0" data-act="schNew">+ Tambah sesi</button>' : ''}</div>
+      ${form}
+      ${up.length ? up.map((x) => row(x, false)).join('') : `<span class="mut sm">${ed ? 'Belum ada sesi akan datang. Tekan + Tambah sesi.' : 'Belum ada kelas dijadualkan.'}</span>`}
+      ${ed && past.length ? `<details><summary class="mut sm" style="cursor:pointer">Sesi lepas (${past.length})</summary>${past.map((x) => row(x, true)).join('')}</details>` : ''}
+      ${SCH.err ? '<span class="sm" style="color:#B42318">Jadual tidak dapat dimuat. Tampal peraturan Firestore terkini.</span>' : ''}`;
+  }
+  const schedCardFull = (code) => { schedWatch(code); return `<div class="card schcard" id="schCard" style="gap:8px">${schedBody()}</div>`; };
+  function schedShow() { const el = document.getElementById('schCard'); if (el) el.innerHTML = schedBody(); }
+  function schRef() { return FB.db.collection('am_classes').doc(SCH.code).collection('sched'); }
   function schedCard(c, code, T) {
     if (!c.next) return T ? '' : '';
     const past = c.next + (c.dur || 60) * 60000 < Date.now();
@@ -780,14 +843,11 @@
       ${c.live ? '' : T || ADMIN ? `<div class="tip" style="padding:10px 12px;background:#FFFAEB;border-color:#FEC84B"><span style="font-size:13px"><b>Papan luar talian.</b> ${T ? 'Murid tidak nampak papan ini sehingga anda tekan Mula kelas maya. Anda boleh sediakan tulisan dahulu.' : 'Murid tidak nampak papan ini kerana kelas maya tidak berlangsung.'}</span></div>` : ''}
       <div class="row sp" style="gap:8px">${T ? `<span class="mut sm">${BD.penOnly ? 'Mod pen: sentuhan jari diabaikan' : 'Tulis dengan jari atau pen stylus'}</span>` : '<span></span>'}<span class="row" style="gap:6px">${VC && VC.code === code ? `<button class="btn ${VC.mute ? 'g' : 'o'}" id="bdMicBtn" style="width:auto;padding:6px 12px;font-size:13px" data-act="vcMute">${VC.mute ? 'Buka mik' : 'Bisu'}</button>` : ''}<button class="btn ${BD.chatOpen ? 'o' : ''}" id="bdChatBtn" style="width:auto;padding:6px 12px;font-size:13px" data-act="bdChat">Chat kelas</button>${boardOn() ? `<button class="btn o" style="width:auto;padding:6px 12px;font-size:13px" data-act="bdFull">${BD.full ? 'Keluar skrin penuh' : 'Skrin penuh'}</button>` : ''}</span></div>
       ${boardOn() ? `<div id="bdWrap" style="position:relative;background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden;touch-action:${T ? 'none' : 'auto'}"><canvas id="bd" style="display:block;width:100%;cursor:${T ? 'crosshair' : 'default'}" aria-label="Papan putih kelas"></canvas></div>` : `<div class="offboard"><span class="offdot"></span><b style="font-size:17px">${offTxt(c)}</b><span class="mut sm">Papan putih luar talian. Ia akan dibuka secara automatik apabila guru memulakan kelas maya; tidak perlu muat semula halaman.</span></div>`}</div><div class="room-side">${chatBox()}<div class="side-extra">
-      ${schedCard(c, code, T)}
+      ${schedCardFull(code)}
       ${T ? `<div class="card" style="gap:8px"><button class="row sp" data-act="bdSet" aria-expanded="${!!BD.setOpen}" style="border:0;background:none;padding:0;width:100%;text-align:left"><h2>Tetapan kelas</h2><span class="lnk" style="padding:0">${BD.setOpen ? 'Tutup' : 'Buka'}</span></button>
-        ${BD.setOpen ? `<label class="f">Tarikh dan masa kelas seterusnya<input class="inp" type="datetime-local" id="bdNext" value="${c.next ? new Date(c.next - new Date(c.next).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : ''}"></label>
-          <label class="f">Tempoh<select class="inp" id="bdDur">${[30, 45, 60, 90, 120].map((m) => `<option value="${m}" ${(c.dur || 60) === m ? 'selected' : ''}>${m} minit</option>`).join('')}</select></label>
-          <label class="f">Topik<input class="inp" id="bdNote" maxlength="120" placeholder="Contoh: Bab 2 Fungsi Kuadratik" value="${esc(c.note || '')}"></label>
-          <label class="f">Pautan Google Meet<input class="inp" id="bdMeet" inputmode="url" placeholder="https://meet.google.com/abc-defg-hij" value="${esc(c.meet || '')}"></label>
+        ${BD.setOpen ? `<label class="f">Pautan Google Meet<input class="inp" id="bdMeet" inputmode="url" placeholder="https://meet.google.com/abc-defg-hij" value="${esc(c.meet || '')}"></label>
           <a class="lnk" style="text-align:left;padding:0" href="https://meet.google.com/new" target="_blank" rel="noopener">Cipta mesyuarat Google Meet baharu, kemudian salin pautannya ke atas</a>
-          <button class="btn" data-act="bdSaveSet">Simpan tetapan</button>` : '<span class="mut sm">Pautan Meet, jadual dan topik kelas.</span>'}
+          <button class="btn" data-act="bdSaveSet">Simpan tetapan</button>` : '<span class="mut sm">Pautan Google Meet kelas.</span>'}
         <button class="btn o" data-act="bdInvite">Jemput murid (WhatsApp / kongsi)</button></div>
       <div class="card" style="gap:8px"><h2>Papan tulis di peranti kedua</h2><span class="mut sm">Log masuk akaun guru yang sama di tablet, kemudian buka pautan ini (atau imbas kod QR). Tablet akan jadi papan tulis sahaja. Peranti ini kekal untuk Google Meet, soalan dan kehadiran.</span>
         ${BD.qr ? `<img alt="Kod QR pautan papan tulis" width="180" height="180" style="align-self:center;border-radius:8px" src="https://api.qrserver.com/v1/create-qr-code/?size=360x360&margin=8&data=${encodeURIComponent(soloLink(code))}">` : ''}
@@ -857,7 +917,7 @@
     if (myClsUnsub) { myClsUnsub(); myClsUnsub = null; } MYCLS = null;
     if (LOCAL || !FB || !P || !P.classCode) return;
     const code = P.classCode;
-    myClsUnsub = FB.db.collection('am_classes').doc(code).onSnapshot((s) => { const sig = (m) => (m ? [m.live ? 1 : 0, m.meet || '', m.name, m.next || 0, m.note || '', m.dur || 0].join('|') : ''); const was = sig(MYCLS); MYCLS = s.exists ? Object.assign({ id: code }, s.data()) : null; const now = sig(MYCLS); if (now !== was && (route().r === '' || route().r === 'akaun')) render(); }, () => {});
+    myClsUnsub = FB.db.collection('am_classes').doc(code).onSnapshot((s) => { const sig = (m) => (m ? [m.live ? 1 : 0, m.meet || '', m.name, m.next || 0, m.note || '', m.dur || 0, m.batal || 0].join('|') : ''); const was = sig(MYCLS); MYCLS = s.exists ? Object.assign({ id: code }, s.data()) : null; const now = sig(MYCLS); if (now !== was && (route().r === '' || route().r === 'akaun')) render(); }, () => {});
   }
 
   V.notfound = () => `${top('', 'Halaman tidak dijumpai', '#/')}<div class="wrap"><a class="btn" href="#/">Ke laman utama</a></div>`;
@@ -897,7 +957,7 @@
     if (r === 'papan' && BD && canWatch() && !BD.solo) trTick = setInterval(showPresence, 15000);
   }
   let lastRoute = '';
-  window.addEventListener('hashchange', () => { const k = location.hash; if (k !== lastRoute) { lastRoute = k; if (!/^#\/papan/.test(k)) boardClose(); if (!/^#\/daftar/.test(k)) V._df = null; homeEdit = false; render(); window.scrollTo(0, 0); } });
+  window.addEventListener('hashchange', () => { const k = location.hash; if (k !== lastRoute) { lastRoute = k; if (!/^#\/papan/.test(k)) boardClose(); if (!/^#\/(papan|admin\/kelas)/.test(k)) schedStop(); if (!/^#\/daftar/.test(k)) V._df = null; homeEdit = false; render(); window.scrollTo(0, 0); } });
 
   /* ---------------- tindakan ---------------- */
   const ACT = {
@@ -996,6 +1056,28 @@
       i.focus();
     },
     bdDelMsg: (d) => { if (!confirm('Padam mesej ini?')) return; FB.db.collection('am_classes').doc(BD.code).collection('chat').doc(d.v).delete().catch(() => toast('Mesej tidak dapat dipadam.')); },
+    schNew: () => { SCH.edit = 'new'; schedShow(); },
+    schEdit: (d) => { SCH.edit = d.v; schedShow(); const el = document.getElementById('schAt'); if (el) el.scrollIntoView({ block: 'center' }); },
+    schClose: () => { SCH.edit = null; schedShow(); },
+    schSave: () => {
+      const v = document.getElementById('schAt').value; if (!v) { toast('Pilih tarikh dan masa kelas.'); return; }
+      const at = Math.round(new Date(v).getTime()), dur = +document.getElementById('schDur').value, note = (document.getElementById('schNote').value || '').trim().slice(0, 120);
+      const rp = document.getElementById('schRep'), n = rp ? +rp.value : 1;
+      let p;
+      if (SCH.edit && SCH.edit !== 'new') p = schRef().doc(SCH.edit).update({ at, dur, note, by: U.uid, upd: Date.now() });
+      else { if (at < Date.now() - 60000) { toast('Masa kelas sudah berlalu. Pilih masa akan datang.'); return; } const ps = []; for (let i = 0; i < n; i++) ps.push(schRef().doc().set({ at: at + i * 7 * 86400000, dur, note, status: 'aktif', by: U.uid, upd: Date.now() })); p = Promise.all(ps); }
+      p.then(() => { SCH.edit = null; schedShow(); toast(n > 1 ? n + ' sesi kelas ditambah' : 'Jadual kelas disimpan'); }).catch(() => toast('Jadual tidak dapat disimpan. Tampal peraturan Firestore terkini.'));
+    },
+    schCancel: (d) => {
+      const x = SCH.list.find((y) => y.id === d.v); if (!x) return; const bt = x.status === 'batal';
+      if (!bt && !confirm('Batalkan kelas pada ' + fmtWhen(x.at) + '? Murid akan nampak kelas ini dibatalkan.')) return;
+      schRef().doc(x.id).update({ status: bt ? 'aktif' : 'batal', by: U.uid, upd: Date.now() }).then(() => toast(bt ? 'Kelas diaktifkan semula' : 'Kelas dibatalkan')).catch(() => toast('Tidak dapat dikemas kini.'));
+    },
+    schDel: (d) => {
+      const x = SCH.list.find((y) => y.id === d.v); if (!x) return;
+      if (!confirm('Padam sesi kelas ' + fmtWhen(x.at) + ' daripada jadual?')) return;
+      schRef().doc(x.id).delete().then(() => toast('Sesi kelas dipadam')).catch(() => toast('Tidak dapat dipadam.'));
+    },
     bdQHide: () => { BD.qHide = !BD.qHide; render(); },
     bdSoloCopy: () => { const l = soloLink(BD.code); try { navigator.clipboard.writeText(l).then(() => toast('Pautan papan tulis disalin'), () => toast(l)); } catch (e) { toast(l); } },
     bdQr: () => { BD.qr = !BD.qr; render(); },
@@ -1004,9 +1086,8 @@
     bdSaveSet: () => {
       let v = (document.getElementById('bdMeet').value || '').trim().toLowerCase().replace(/\?.*$/, '').replace(/\/$/, '').replace(/^(https?:\/\/)?(meet\.google\.com\/)/, 'https://$2');
       if (v && !/^https:\/\/meet\.google\.com\/[a-z0-9-]{3,40}$/.test(v)) { if (/^[a-z]{3}-[a-z]{4}-[a-z]{3}$/.test(v)) v = 'https://meet.google.com/' + v; else { toast('Pautan Meet mesti bermula https://meet.google.com/'); return; } }
-      const nv = document.getElementById('bdNext').value, next = nv ? new Date(nv).getTime() : 0;
-      const upd = { meet: v, next: Math.round(next), dur: +document.getElementById('bdDur').value, note: (document.getElementById('bdNote').value || '').trim().slice(0, 120) };
-      FB.db.collection('am_classes').doc(BD.code).update(upd).then(() => { BD.setOpen = false; GU.classes = null; toast('Tetapan kelas disimpan'); render(); }).catch((e) => { if (v !== (BD.cls.meet || '')) FB.db.collection('am_classes').doc(BD.code).update({ meet: v }).then(() => toast('Pautan Meet disimpan. Jadual belum disimpan: tampal peraturan Firestore terkini.'), () => toast('Tidak dapat disimpan (' + ((e && e.code) || 'ralat') + '). Tampal peraturan Firestore terkini.')); else toast('Tidak dapat disimpan (' + ((e && e.code) || 'ralat') + '). Tampal peraturan Firestore terkini.'); });
+      const upd = { meet: v };
+      FB.db.collection('am_classes').doc(BD.code).update(upd).then(() => { BD.setOpen = false; GU.classes = null; toast('Tetapan kelas disimpan'); render(); }).catch((e) => { if (v !== (BD.cls.meet || '')) FB.db.collection('am_classes').doc(BD.code).update({ meet: v }).then(() => toast('Pautan Meet disimpan.'), () => toast('Tidak dapat disimpan (' + ((e && e.code) || 'ralat') + '). Tampal peraturan Firestore terkini.')); else toast('Tidak dapat disimpan (' + ((e && e.code) || 'ralat') + '). Tampal peraturan Firestore terkini.'); });
     },
     bdInvite: () => {
       const t = inviteText(BD.cls, BD.code);

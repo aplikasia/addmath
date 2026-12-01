@@ -36,18 +36,19 @@ service cloud.firestore {
       allow get: if signedIn();
       allow list: if signedIn() && (resource.data.teacher == request.auth.uid || isAdmin());
       allow create: if isAdmin() && code.matches('^[A-Z0-9]{6}$')
-        && request.resource.data.keys().hasOnly(['teacher', 'name', 'form', 'createdAt', 'live', 'liveAt', 'q', 'page', 'meet', 'next', 'dur', 'note', 'muteAt', 'ar'])
+        && request.resource.data.keys().hasOnly(['teacher', 'name', 'form', 'createdAt', 'live', 'liveAt', 'q', 'page', 'meet', 'next', 'dur', 'note', 'muteAt', 'ar', 'batal'])
         && request.resource.data.teacher is string
         && request.resource.data.name is string && request.resource.data.name.size() <= 60;
       allow update: if signedIn() && (
-        (isAdmin() && request.resource.data.keys().hasOnly(['teacher', 'name', 'form', 'createdAt', 'live', 'liveAt', 'q', 'page', 'meet', 'next', 'dur', 'note', 'muteAt', 'ar'])
+        (isAdmin() && request.resource.data.keys().hasOnly(['teacher', 'name', 'form', 'createdAt', 'live', 'liveAt', 'q', 'page', 'meet', 'next', 'dur', 'note', 'muteAt', 'ar', 'batal'])
           && request.resource.data.name is string && request.resource.data.name.size() <= 60)
         || (resource.data.teacher == request.auth.uid
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['live', 'liveAt', 'q', 'page', 'meet', 'next', 'dur', 'note', 'muteAt', 'ar'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['live', 'liveAt', 'q', 'page', 'meet', 'next', 'dur', 'note', 'muteAt', 'ar', 'batal'])
           && (!('q' in request.resource.data) || (request.resource.data.q is string && request.resource.data.q.size() <= 3000))))
         && (!('meet' in request.resource.data) || (request.resource.data.meet is string && request.resource.data.meet.matches('^(https://meet[.]google[.]com/[a-z0-9-]{3,40})?$')))
         && (!('next' in request.resource.data) || request.resource.data.next is int)
         && (!('dur' in request.resource.data) || (request.resource.data.dur is int && request.resource.data.dur <= 600))
+        && (!('batal' in request.resource.data) || request.resource.data.batal is int)
         && (!('ar' in request.resource.data) || (request.resource.data.ar is number && request.resource.data.ar >= 0.6 && request.resource.data.ar <= 2.4))
         && (!('muteAt' in request.resource.data) || request.resource.data.muteAt is int)
         && (!('note' in request.resource.data) || (request.resource.data.note is string && request.resource.data.note.size() <= 200));
@@ -84,6 +85,16 @@ service cloud.firestore {
             || (request.resource.data.role == 'guru' && clsTeacher(code))
             || (request.resource.data.role == 'admin' && isAdmin()));
         allow delete: if signedIn() && (isAdmin() || clsTeacher(code) || resource.data.uid == request.auth.uid);
+      }
+      // Jadual kelas: guru kelas dan admin menambah, mengedit, membatalkan dan memadam sesi
+      match /sched/{id} {
+        allow read: if signedIn() && (isAdmin() || clsTeacher(code) || clsMember(code));
+        allow create, update: if signedIn() && (isAdmin() || clsTeacher(code))
+          && request.resource.data.keys().hasOnly(['at', 'dur', 'note', 'status', 'by', 'upd'])
+          && request.resource.data.at is int && request.resource.data.dur is int && request.resource.data.dur <= 600
+          && request.resource.data.note is string && request.resource.data.note.size() <= 200
+          && request.resource.data.status in ['aktif', 'batal'];
+        allow delete: if signedIn() && (isAdmin() || clsTeacher(code));
       }
       // Suara kelas (WebRTC): senarai peserta suara
       match /voice/{uid} {

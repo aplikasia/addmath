@@ -17,6 +17,26 @@ service cloud.firestore {
         && (!('teacher' in d) || d.teacher is bool)
         && (!('skills' in d) || d.skills.size() <= 200);
     }
+    // Kerja latihan yang dihantar murid kepada guru kelas; guru buka atau tolak
+    match /am_hantar/{id} {
+      allow read: if signedIn() && (resource.data.uid == request.auth.uid || resource.data.teacher == request.auth.uid || isAdmin());
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid', 'name', 'code', 'teacher', 'kind', 'ch', 'q', 'pick', 'ok', 'jaw', 'd', 'h', 'at', 'status'])
+        && request.resource.data.status == 'baru'
+        && request.resource.data.code is string && request.resource.data.code.size() > 0 && request.resource.data.code.size() <= 40
+        && get(/databases/$(database)/documents/am_users/$(request.auth.uid)).data.classCode == request.resource.data.code
+        && get(/databases/$(database)/documents/am_classes/$(request.resource.data.code)).data.teacher == request.resource.data.teacher
+        && request.resource.data.name is string && request.resource.data.name.size() <= 60
+        && request.resource.data.q is string && request.resource.data.q.size() <= 1500
+        && request.resource.data.d is string && request.resource.data.d.size() <= 800000
+        && request.resource.data.ok in ['', 'betul', 'salah']
+        && request.resource.data.at is int && request.resource.data.h is int;
+      allow update: if signedIn() && (resource.data.teacher == request.auth.uid || isAdmin())
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && request.resource.data.status in ['dibuka', 'ditolak'];
+      allow delete: if signedIn() && (resource.data.uid == request.auth.uid || resource.data.teacher == request.auth.uid || isAdmin());
+    }
+
     match /am_users/{uid} {
       allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
       allow delete: if signedIn() && request.auth.uid == uid;

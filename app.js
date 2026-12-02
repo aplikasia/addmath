@@ -212,6 +212,7 @@
     let h = `<div class="top" style="padding-top:20px"><div style="flex:1"><div class="mut" style="font-size:13px">${greet},</div><h1 style="font-size:22px">${esc(P.name || 'Pelajar')}</h1><div class="mut sm" style="font-weight:600">${P.teacher ? 'Akaun guru' : P.form === 4 ? 'Tingkatan 4' : 'Tingkatan 5 · calon SPM'}</div></div><span class="streak">${IC.fire}${streakN()} hari</span></div>
     <div class="wrap">
       ${MYCLS && MYCLS.live ? `<a class="ch" href="#/papan/${esc(MYCLS.id)}" style="background:var(--ok2);border:1.5px solid var(--ok)"><span class="num" style="background:var(--ok);color:#fff">●</span><span class="nm"><b>Kelas maya sedang berlangsung</b><span class="sm" style="color:var(--ok)">${esc(MYCLS.name || '')} · tekan untuk lihat papan</span></span>${IC.go}</a>${MYCLS.meet ? `<a class="btn g" href="${esc(MYCLS.meet)}" target="_blank" rel="noopener">Sertai video (Google Meet)</a>` : ''}` : ''}
+      ${htHomeCard()}
       ${MYCLS && !MYCLS.live && MYCLS.batal && MYCLS.batal > Date.now() - 3600000 && (!MYCLS.next || MYCLS.batal < MYCLS.next) ? `<div class="card" style="gap:4px;border-color:#FDA29B;background:#FEF3F2"><span class="k" style="font-size:12px;font-weight:700;letter-spacing:.06em;color:#B42318">KELAS DIBATALKAN</span><b style="font-size:15px">${esc(fmtWhen(MYCLS.batal))}</b><span class="mut sm">Guru telah membatalkan kelas maya ini.</span></div>` : ''}
       ${MYCLS && !MYCLS.live && MYCLS.next && MYCLS.next + (MYCLS.dur || 60) * 60000 > Date.now() ? schedCard(MYCLS, MYCLS.id, false) : ''}
       ${P.teacher ? `<a class="ch" href="#/guru" style="background:var(--pri2);border:1.5px solid var(--pri)"><span class="num" style="background:var(--pri);color:#fff">${IC.user}</span><span class="nm"><b>Papan pemuka guru</b><span class="mut sm">Kelas, kod kelas dan kemajuan murid</span></span>${IC.go}</a>` : ''}
@@ -354,7 +355,7 @@
         ${on ? `${[['#101828', 'Hitam'], ['#2F48C4', 'Biru'], ['#D92D20', 'Merah']].map(([c, n]) => `<button class="scr-c" data-act="spPen" data-v="${c}" style="background:${c}" aria-pressed="${!SPC.er && !SPC.pan && SPC.c === c}" aria-label="Pen ${n}"></button>`).join('')}
         <button class="scr-b ${SPC.er ? 'on' : ''}" data-act="spErase" aria-pressed="${!!SPC.er}">Pemadam</button><button class="scr-b" data-act="spUndo">Buat asal</button><button class="scr-b" data-act="spClear">Kosongkan</button>
         ${F ? `<button class="scr-b ${SPC.pan ? 'on' : ''}" data-act="spPan" aria-pressed="${!!SPC.pan}">${SPC.pan ? 'Mod tatal' : 'Tatal'}</button>` : ''}
-        ${shBtn}<button class="scr-b" data-act="spFull">${F ? 'Tutup skrin penuh' : 'Skrin penuh'}</button>` : ''}
+        ${shBtn}${SPO.item && canSend() ? `<button class="scr-b ${SPO.item.sent ? 'on' : ''}" data-act="spSend" ${SPO.item.sending ? 'disabled' : ''}>${SPO.item.sending ? 'Menghantar…' : SPO.item.sent ? 'Dihantar ✓ · hantar lagi' : 'Hantar kepada guru'}</button>` : ''}<button class="scr-b" data-act="spFull">${F ? 'Tutup skrin penuh' : 'Skrin penuh'}</button>` : ''}
         ${F ? '' : `<button class="lnk" data-act="spToggle" style="padding:0 0 0 4px">${on ? 'Sembunyi' : 'Buka'}</button>`}</div>
       ${F && SPO.q ? `<div class="scr-q">${SPO.q}</div>` : ''}
       ${on ? `<div class="scr-wrap" id="scrWrap"><canvas id="spc" style="display:block;width:100%;height:${SPC.h}px;touch-action:${SPC.pan || SPC.pen ? 'pan-y' : 'none'};cursor:${SPC.pan ? 'grab' : 'crosshair'}" aria-label="Ruang kira-kira"></canvas></div>
@@ -403,7 +404,7 @@
     let h = `<div class="top"><a class="back" href="${SES.back}" data-act="quit" aria-label="Tutup latihan">${IC.x}</a><div style="flex:1;display:flex;flex-direction:column;gap:6px"><div class="row sp mut sm" style="font-weight:700"><span>Soalan ${SES.i + 1} / ${N}</span><span>${g.topic} · ${LV[lvl(g.id)]}</span></div><span class="prog"><i style="width:${((SES.i + (it.checked ? 1 : 0)) / N) * 100}%"></i></span></div></div>
     <div class="wrap">
       <div class="card" style="gap:8px"><span class="tag t1" style="align-self:flex-start">${esc(chByKey[g.ch].name)} · Kertas ${g.paper}</span><div class="q">${q.q}</div></div>
-      ${scratchHTML(it, { q: q.q })}
+      ${scratchHTML(it, { q: q.q, item: it, kind: 'Latihan' })}
       ${it.order.map((oi, k) => { const o = q.opts[oi]; let cl = ''; if (it.pick === oi) cl = 'sel'; if (it.checked) { if (o.ok) cl = 'right'; else if (it.pick === oi) cl = 'wrong'; } return `<button class="opt ${cl}" data-act="pick" data-v="${oi}" ${it.checked ? 'disabled' : ''} aria-pressed="${it.pick === oi}"><span class="key">${'ABCD'[k]}</span><span>${o.t}</span></button>`; }).join('')}`;
     if (it.hint && !it.checked) h += `<div class="card" style="border-style:dashed;border-color:#8FA0EC"><span class="sm"><b style="color:var(--pri)">Petunjuk:</b> ${q.steps[0].why}</span><span class="math">${q.steps[0].lines[0]}</span></div>`;
     if (it.checked) {
@@ -472,7 +473,7 @@
     const it = TR.items[TR.i], q = it.data, N = TR.items.length, g = genById[it.gid], answered = TR.items.filter((x) => x.pick != null).length;
     return `<div class="top"><div style="flex:1;display:flex;flex-direction:column;gap:6px"><div class="row sp"><span class="k">${TR.paper} · Soalan ${TR.i + 1}/${N}</span><span class="timer" id="trT"></span></div><span class="prog"><i style="width:${(answered / N) * 100}%"></i></span></div></div>
     <div class="wrap"><div class="card" style="gap:8px"><span class="tag t1" style="align-self:flex-start">T${chByKey[g.ch].form} · ${esc(chByKey[g.ch].name)}</span><div class="q">${q.q}</div></div>
-      ${scratchHTML(it, { q: q.q })}
+      ${scratchHTML(it, { q: q.q, item: it, kind: 'Trial SPM' })}
       ${it.order.map((oi, k) => `<button class="opt ${it.pick === oi ? 'sel' : ''}" data-act="trPick" data-v="${oi}" aria-pressed="${it.pick === oi}"><span class="key">${'ABCD'[k]}</span><span>${q.opts[oi].t}</span></button>`).join('')}
       <div class="row" style="flex-wrap:wrap;gap:6px;padding-top:6px">${TR.items.map((x, i) => `<button data-act="trGo" data-v="${i}" aria-label="Soalan ${i + 1}" style="width:36px;height:36px;border-radius:8px;font-weight:800;font-size:13px;border:${i === TR.i ? '2px solid var(--pri)' : '1px solid var(--line)'};background:${x.pick != null ? 'var(--pri2)' : '#fff'}">${i + 1}</button>`).join('')}</div>
       <div class="stick"><div class="grid2"><button class="btn o" data-act="trPrev" ${TR.i ? '' : 'disabled'}>Sebelum</button>${TR.i + 1 < N ? '<button class="btn" data-act="trNext">Seterusnya</button>' : '<button class="btn g" data-act="trSubmit">Hantar kertas</button>'}</div>
@@ -523,6 +524,75 @@
     </div>` + nav('akaun');
 
   let GU = { classes: null, open: null, members: null };
+
+  /* ---------------- Hantar kerja latihan kepada guru ---------------- */
+  const HT = { list: null, unsub: null };
+  function hantarWatch() {
+    if (HT.unsub) { HT.unsub(); HT.unsub = null; } HT.list = null;
+    if (LOCAL || !FB || !U || !P) return;
+    const col = FB.db.collection('am_hantar'), q = P.teacher ? col.where('teacher', '==', U.uid) : col.where('uid', '==', U.uid);
+    HT.unsub = q.onSnapshot((qs) => {
+      const nb = (L) => L ? L.filter((x) => x.status === 'baru').length : null, before = nb(HT.list);
+      HT.list = qs.docs.map((d) => Object.assign({ id: d.id }, d.data())).sort((a, b) => b.at - a.at);
+      if (P.teacher && before !== null && nb(HT.list) > before) toast('Pesanan baru: murid menghantar kerja latihan.');
+      const r = route().r; if (r === '' || r === 'hantar' || r === 'guru') render();
+    }, () => { HT.list = []; });
+  }
+  const canSend = () => !LOCAL && FB && P && !P.teacher && P.classCode;
+  function hantarSend(it, kind) {
+    if (!canSend()) { toast('Anda belum dimasukkan ke mana-mana kelas. Minta admin masukkan anda ke kelas.'); return; }
+    if (!MYCLS || !MYCLS.teacher) { toast('Kelas anda belum ada guru.'); return; }
+    const g = genById[it.gid], c = chByKey[g.ch], d = it.data, sp = it.sp || { s: [], h: 260 };
+    if (!sp.s.length && !confirm('Ruang kira-kira masih kosong. Hantar juga?')) return;
+    const W = sp.wpx ? sp.wpx() : 360, enc = spEnc(sp.s);
+    if (enc.length > 800000) { toast('Kerja terlalu panjang untuk dihantar.'); return; }
+    const right = d.opts.find((o) => o.ok);
+    const doc = { uid: U.uid, name: String(P.name || 'Murid').slice(0, 60), code: P.classCode, teacher: MYCLS.teacher, kind, ch: ('T' + c.form + ' Bab ' + c.n + ' · ' + c.name).slice(0, 120),
+      q: htmlText(d.q).slice(0, 1500), pick: it.pick != null ? htmlText(d.opts[it.pick].t).slice(0, 300) : '', ok: it.checked && it.pick != null ? (d.opts[it.pick].ok ? 'betul' : 'salah') : '',
+      jaw: right ? htmlText(right.t).slice(0, 300) : '', d: enc, h: Math.round(sp.h * 1000 / Math.max(1, W)), at: Date.now(), status: 'baru' };
+    it.sending = true; render();
+    FB.db.collection('am_hantar').doc().set(doc).then(() => { it.sending = false; it.sent = true; render(); toast('Kerja dihantar. Guru akan dapat pesanan.'); })
+      .catch(() => { it.sending = false; render(); toast('Kerja tidak dapat dihantar. Pastikan anda ahli kelas dan peraturan Firestore terkini.'); });
+  }
+  const htStat = (x) => x.status === 'dibuka' ? '<span class="tag t4">Guru sudah melihat</span>' : x.status === 'ditolak' ? '<span class="tag" style="background:#FEE4E2;color:#B42318">Ditolak guru</span>' : '<span class="tag t3">Menunggu guru</span>';
+  const htText = (t) => esc(t || '').replace(/\n/g, '<br>');
+  V.hantar = (id) => {
+    const T = !!P.teacher, back = T ? '#/guru' : '#/';
+    if (LOCAL || !FB) return `${top('Kerja', 'Kerja dihantar', back)}<div class="wrap"><span class="mut">Log masuk dengan Google untuk menggunakan ciri ini.</span></div>` + nav(T ? 'akaun' : '');
+    if (!HT.list) { if (!HT.unsub) hantarWatch(); return `${top('Kerja', T ? 'Pesanan kerja murid' : 'Kerja dihantar', back)}<div class="spin"></div>` + nav(T ? 'akaun' : ''); }
+    if (id) {
+      const x = HT.list.find((y) => y.id === id); if (!x) return V.notfound();
+      if (T && x.status !== 'dibuka') return `${top('Pesanan', esc(x.name), '#/hantar')}<div class="wrap"><div class="card"><span>${esc(x.name)} menghantar kerja ${esc(x.ch)}. Tekan Buka untuk melihat.</span><div class="grid2"><button class="btn o" data-act="htNo" data-v="${esc(x.id)}">Tolak</button><button class="btn" data-act="htOpen" data-v="${esc(x.id)}">Buka</button></div></div></div>` + nav('akaun');
+      return `${top(esc(x.kind || 'Latihan') + ' · ' + agoTxt(x.at), T ? esc(x.name) : 'Kerja anda', '#/hantar')}
+      <div class="wrap">
+        <div class="card" style="gap:6px"><span class="tag t1" style="align-self:flex-start">${esc(x.ch)}</span><div class="q" style="font-size:15px">${htText(x.q)}</div></div>
+        <div class="card" style="gap:4px">${x.pick ? `<div class="row sp"><span class="sm"><b>Jawapan murid:</b> ${esc(x.pick)}</span>${x.ok === 'betul' ? '<span class="tag t4">Betul</span>' : x.ok === 'salah' ? '<span class="tag" style="background:#FEE4E2;color:#B42318">Salah</span>' : '<span class="tag t0">Belum disemak</span>'}</div>` : '<span class="mut sm">Murid belum memilih jawapan semasa menghantar.</span>'}
+          ${T && x.jaw ? `<span class="sm"><b>Jawapan betul:</b> ${esc(x.jaw)}</span>` : ''}${T ? '' : `<div>${htStat(x)}</div>`}</div>
+        <div class="card" style="gap:6px"><h2>Cara kerja</h2>${x.d ? `<div class="kj-prev" style="max-height:none;cursor:default"><canvas id="htCv" style="display:block;width:100%"></canvas></div>` : '<span class="mut sm">Ruang kira-kira kosong.</span>'}</div>
+        ${T ? `<button class="lnk" style="color:#B42318" data-act="htDel" data-v="${esc(x.id)}">Padam kerja ini</button>` : ''}
+      </div>` + nav(T ? 'akaun' : '');
+    }
+    if (T) {
+      const nw = HT.list.filter((x) => x.status === 'baru'), op = HT.list.filter((x) => x.status === 'dibuka'), no = HT.list.filter((x) => x.status === 'ditolak');
+      const row = (x, btns) => `<div class="kj"><div class="row sp" style="align-items:flex-start;gap:8px"><div style="min-width:0"><b style="font-size:14px">${esc(x.name)}</b><div class="mut sm">${esc(x.ch)} · ${esc(x.kind || 'Latihan')} · kelas ${esc(x.code)}</div><div class="mut sm">${agoTxt(x.at)}${x.ok ? ' · ' + (x.ok === 'betul' ? 'jawapan betul' : 'jawapan salah') : ''}</div></div></div>${btns}</div>`;
+      return `${top('Guru', 'Pesanan kerja murid', '#/guru')}
+      <div class="wrap">
+        <div class="card" style="gap:4px"><div class="row sp"><h2>Pesanan baru</h2><span class="tag ${nw.length ? 't3' : 't0'}">${nw.length}</span></div>
+          ${nw.length ? nw.map((x) => row(x, `<div class="grid2"><button class="btn o" style="font-size:13px;padding:9px" data-act="htNo" data-v="${esc(x.id)}">Tolak</button><button class="btn" style="font-size:13px;padding:9px" data-act="htOpen" data-v="${esc(x.id)}">Buka</button></div>`)).join('') : '<span class="mut sm">Tiada pesanan baru. Murid boleh tekan "Hantar kepada guru" di ruang kira-kira semasa latihan.</span>'}</div>
+        ${op.length ? `<div class="card" style="gap:4px"><h2>Sudah dibuka</h2>${op.map((x) => row(x, `<a class="lnk" style="padding:0;text-align:left" href="#/hantar/${esc(x.id)}">Lihat semula</a>`)).join('')}</div>` : ''}
+        ${no.length ? `<details class="card"><summary class="mut sm" style="cursor:pointer">Ditolak (${no.length})</summary>${no.map((x) => row(x, `<button class="lnk" style="padding:0;text-align:left;color:#B42318" data-act="htDel" data-v="${esc(x.id)}">Padam</button>`)).join('')}</details>` : ''}
+      </div>` + nav('akaun');
+    }
+    return `${top('Kerja', 'Kerja dihantar kepada guru', '#/')}
+    <div class="wrap">${HT.list.length ? HT.list.map((x) => `<div class="card" style="gap:6px"><div class="row sp" style="align-items:flex-start;gap:8px"><div style="min-width:0"><b style="font-size:14px">${esc(x.ch)}</b><div class="mut sm">${esc(x.kind || 'Latihan')} · ${agoTxt(x.at)}</div></div>${htStat(x)}</div>
+      <div class="row" style="gap:14px"><a class="lnk" style="padding:0" href="#/hantar/${esc(x.id)}">Lihat</a>${x.status === 'baru' ? `<button class="lnk" style="padding:0;color:#B42318" data-act="htDel" data-v="${esc(x.id)}">Batal hantar</button>` : ''}</div></div>`).join('') : '<span class="mut">Belum ada kerja dihantar. Semasa latihan, tekan "Hantar kepada guru" di ruang kira-kira.</span>'}</div>` + nav('');
+  };
+  const htHomeCard = () => {
+    if (!HT.list || LOCAL || !FB) return '';
+    if (P.teacher) { const n = HT.list.filter((x) => x.status === 'baru').length; return n ? `<a class="card" href="#/hantar" style="gap:4px;border-color:#FEC84B;background:#FFFAEB;text-decoration:none;color:inherit"><span class="k" style="font-size:12px;font-weight:700;letter-spacing:.06em;color:#B54708">PESANAN DARIPADA MURID</span><b style="font-size:15px">${n} kerja latihan baru dihantar</b><span class="mut sm">Tekan untuk buka atau tolak.</span></a>` : ''; }
+    const L = HT.list.slice(0, 3); if (!L.length) return '';
+    return `<div class="card" style="gap:6px"><div class="row sp"><h2>Kerja dihantar kepada guru</h2><a class="lnk" style="padding:0" href="#/hantar">Semua</a></div>${L.map((x) => `<a class="row sp" href="#/hantar/${esc(x.id)}" style="gap:8px;text-decoration:none;color:inherit;padding:4px 0"><span class="sm" style="min-width:0"><b>${esc(x.ch)}</b><br><span class="mut">${agoTxt(x.at)}</span></span>${htStat(x)}</a>`).join('')}</div>`;
+  };
   V.guru = (cid) => {
     if (LOCAL || !FB) return `${top('Guru', 'Papan pemuka guru', '#/akaun')}<div class="wrap"><span class="mut">Log masuk dengan Google untuk menggunakan papan pemuka guru.</span></div>` + nav('akaun');
     if (!P.teacher && !ADMIN) return `${top('Guru', 'Papan pemuka guru', '#/akaun')}<div class="wrap"><span class="mut">Papan pemuka ini untuk akaun guru. Akaun guru diberi oleh admin.</span></div>` + nav('akaun');
@@ -547,6 +617,7 @@
     }
     return `${top('Guru', 'Papan pemuka guru', '#/akaun')}
     <div class="wrap"><span class="mut">Kelas dicipta dan ditetapkan oleh admin. Hubungi admin jika anda perlukan kelas baharu.</span>
+      ${P.teacher ? `<a class="ch" href="#/hantar"><span class="num" style="background:#FFFAEB;color:#B54708">✉</span><span class="nm"><b>Pesanan kerja murid</b><span class="mut sm">${HT.list ? HT.list.filter((x) => x.status === 'baru').length + ' baru · ' + HT.list.length + ' semua' : 'Kerja latihan yang dihantar murid'}</span></span>${IC.go}</a>` : ''}
       <div class="h2">${ADMIN ? 'Semua kelas' : 'Kelas saya'}</div>${GU.classes.length ? GU.classes.map((c) => `<a class="ch" href="#/guru/${esc(c.id)}"><span class="num">${esc(c.id.slice(0, 2))}</span><span class="nm"><b>${esc(c.name)}</b><span class="mut sm">Tingkatan ${c.form || '?'} · Kod ${esc(c.id)}${c.live ? ' · <b style="color:var(--ok)">kelas maya berlangsung</b>' : ''}</span></span>${IC.go}</a>`).join('') : '<span class="mut">Belum ada kelas ditetapkan kepada anda.</span>'}</div>` + nav('akaun');
   };
   function loadClasses() {
@@ -1131,6 +1202,7 @@
     else if (r === 'graf') html = V.graf();
     else if (r === 'akaun') html = V.akaun();
     else if (r === 'guru') html = V.guru(a);
+    else if (r === 'hantar') html = V.hantar(a);
     else if (r === 'papan') html = V.papan(a, b);
     else if (r === 'admin') html = V.admin(a, b);
     else if (r === 'daftar') html = V.daftar(true);
@@ -1140,6 +1212,7 @@
     if (r === 'papan' && BD && BD.kv) html += kerjaViewer();
     app.innerHTML = html;
     spMount(); if (r === 'papan' && BD) kerjaShow();
+    if (r === 'hantar' && a && HT.list) { const x = HT.list.find((y) => y.id === a); if (x) spView(document.getElementById('htCv'), x.d, Math.max(x.h || 300, 300)); }
     if (kv || kf) { const m2 = document.getElementById('bdMsg'); if (m2) { m2.value = kv; if (kf) m2.focus(); } }
     if (r === 'papan') { boardMount(); showPresence(); chatShow(); }
     if (r === 'trial' && a === 'run' && TR && !TR.done) {
@@ -1307,6 +1380,10 @@
       }
       o.skema = SKEMA.on; paperFile(items, o, d.v);
     },
+    spSend: () => { if (SPO && SPO.item) hantarSend(SPO.item, SPO.kind || 'Latihan'); },
+    htOpen: (d) => { FB.db.collection('am_hantar').doc(d.v).update({ status: 'dibuka' }).then(() => { location.hash = '#/hantar/' + d.v; }).catch(() => toast('Tidak dapat dibuka. Tampal peraturan Firestore terkini.')); },
+    htNo: (d) => { if (!confirm('Tolak kerja ini? Murid akan nampak kerja ditolak.')) return; FB.db.collection('am_hantar').doc(d.v).update({ status: 'ditolak' }).then(() => { if (route().a) location.hash = '#/hantar'; }).catch(() => toast('Tidak dapat dikemas kini.')); },
+    htDel: (d) => { if (!confirm('Padam kerja ini?')) return; FB.db.collection('am_hantar').doc(d.v).delete().then(() => { if (route().a) location.hash = '#/hantar'; }).catch(() => toast('Tidak dapat dipadam.')); },
     kvOpen: (d) => { BD.kv = d.v; document.body.classList.add('noscroll'); render(); layerOpen('kview', () => { if (BD) { BD.kv = null; document.body.classList.remove('noscroll'); render(); } }); },
     kvClose: () => { if (!layerClose('kview')) { BD.kv = null; document.body.classList.remove('noscroll'); render(); } },
     kjClear: () => { if (!confirm('Padam semua kerja murid yang dikongsi?')) return; (BD.kerja || []).filter((x) => x.role === 'murid').forEach((x) => FB.db.collection('am_classes').doc(BD.code).collection('kerja').doc(x.id).delete().catch(() => {})); },
@@ -1435,7 +1512,7 @@
         ls.set(pkey(), P);
         if (P.name) save(true);
       } catch (e) { if (!P) P = blank(''); }
-      homeForm = P.form; render(); watchMyClass();
+      homeForm = P.form; render(); watchMyClass(); hantarWatch();
       FB.db.collection('am_admins').doc(user.uid).get().then((a) => { ADMIN = a.exists; if (ADMIN) render(); }).catch(() => {});
     });
   }

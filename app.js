@@ -1207,6 +1207,13 @@
     else if (r === 'admin') html = V.admin(a, b);
     else if (r === 'daftar') html = V.daftar(true);
     else html = V.notfound();
+    /* Halaman tanpa anak panah atas: tetapkan menu asal untuk butang back */
+    if (!PARENT) {
+      if (r === 'latihan' && SES) PARENT = SES.back || '#/';
+      else if (r === 'trial' && a === 'run') PARENT = '#/trial';
+      else if (r === 'papan' && b === 'tulis' && a) PARENT = '#/papan/' + a;
+      else if (r === 'papan' && BD && BD.full && a) PARENT = isTeach() ? '#/guru/' + a : ADMIN ? '#/admin/kelas/' + a : '#/';
+    }
     app.className = (r === 'latihan' || (r === 'trial' && a === 'run' && TR && !TR.done) || r === 'daftar') ? 'nonav' : (r === 'papan' && BD && BD.solo) ? 'nonav solo-app' : '';
     const keepMsg = document.getElementById('bdMsg'), kv = keepMsg ? keepMsg.value : '', kf = keepMsg && document.activeElement === keepMsg;
     if (r === 'papan' && BD && BD.kv) html += kerjaViewer();

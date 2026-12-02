@@ -1,5 +1,5 @@
 /* AddMath: rangkaian dahulu, simpanan sebagai sandaran luar talian */
-const C = 'addmath-v25';
+const C = 'addmath-v26';
 const CORE = ['./', 'index.html', 'style.css', 'config.js', 'lib.js', 't4a.js', 't4b.js', 't5.js', 'app.js', 'manifest.webmanifest', 'icon-192.png'];
 self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(C).then((c) => c.addAll(CORE)).catch(() => {})); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== C).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });

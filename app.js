@@ -1237,6 +1237,14 @@
     LAYERS.splice(k, 1)[0].close(); return true;
   }
   function layerToggle(name, open, apply) { if (open) { apply(true); layerOpen(name, () => apply(false)); } else if (!layerClose(name)) apply(false); }
+  /* Lompat ke entri pertama (laman utama). Pelayar menyimpan maksimum ~50 entri, jadi had langkah kepada sejarah yang ada; jika tiada popstate, pulihkan sendiri. */
+  function jumpHome(steps) {
+    const n = Math.min(steps, history.length - 1);
+    const fallback = () => { jumping = false; navI = 1; history.replaceState({ i: 1 }, '', '#/'); window.dispatchEvent(new HashChangeEvent('hashchange')); };
+    if (n < 1) { fallback(); return; }
+    jumping = true; history.go(-n);
+    setTimeout(() => { if (jumping) fallback(); }, 700);
+  }
   window.addEventListener('popstate', (e) => {
     if (!e.state) return; /* navigasi ke hadapan (pautan) juga mencetuskan popstate tanpa state */
     const j = e.state.i || 1;
@@ -1246,11 +1254,11 @@
       while (LAYERS.length && LAYERS[LAYERS.length - 1].name !== want) LAYERS.pop().close();
       return;
     }
-    if (isHome(lastRoute)) { navI = j; if (j > 1) { jumping = true; history.go(-(j - 1)); } else if (!isHome(location.hash)) { history.replaceState({ i: 1 }, '', '#/'); window.dispatchEvent(new HashChangeEvent('hashchange')); } return; }
+    if (isHome(lastRoute)) { navI = j; if (j > 1) { jumpHome(j - 1); } else if (!isHome(location.hash)) { history.replaceState({ i: 1 }, '', '#/'); window.dispatchEvent(new HashChangeEvent('hashchange')); } return; }
     /* back antara halaman: pergi ke halaman induk, bukan halaman yang dibuka sebelum ini */
     LAYERS.length = 0;
     const target = PARENT;
-    if (!target || isHome(target)) { if (j > 1) { jumping = true; history.go(-(j - 1)); } else { navI = 1; if (!isHome(location.hash)) history.replaceState({ i: 1 }, '', '#/'); window.dispatchEvent(new HashChangeEvent('hashchange')); } return; }
+    if (!target || isHome(target)) { if (j > 1) { jumpHome(j - 1); } else { navI = 1; if (!isHome(location.hash)) history.replaceState({ i: 1 }, '', '#/'); window.dispatchEvent(new HashChangeEvent('hashchange')); } return; }
     if (j <= 1) { history.replaceState({ i: 1 }, '', '#/'); history.pushState({ i: 2 }, '', target); navI = 2; }
     else { history.replaceState({ i: j }, '', target); navI = j; }
     window.dispatchEvent(new HashChangeEvent('hashchange'));
@@ -1258,7 +1266,7 @@
   window.addEventListener('hashchange', () => {
     if (jumping) return;
     if (!history.state || !history.state.i) {
-      if (isHome(location.hash) && navI >= 1) { jumping = true; history.go(-navI); return; }
+      if (isHome(location.hash) && navI >= 1) { jumpHome(navI); return; }
       navI += 1; history.replaceState({ i: navI }, '', location.href);
     }
     LAYERS.length = 0;
@@ -1349,7 +1357,7 @@
         render(); window.scrollTo(0, 0);
       });
     },
-    goBack: (d) => { LAYERS.length = 0; if (isHome(d.v)) { if (navI > 1) { jumping = true; history.go(-(navI - 1)); } else location.hash = '#/'; return; } location.hash = d.v; },
+    goBack: (d) => { LAYERS.length = 0; if (isHome(d.v)) { if (navI > 1) { jumpHome(navI - 1); } else location.hash = '#/'; return; } location.hash = d.v; },
     vcJoin: () => { vcJoin(); },
     vcLeave: () => { vcLeave(); toast('Anda keluar daripada suara kelas.'); },
     vcMute: () => { if (VC) vcSetMute(!VC.mute); },

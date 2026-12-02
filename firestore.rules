@@ -21,12 +21,18 @@ service cloud.firestore {
     match /am_pad/{uid} {
       allow read, delete: if signedIn() && request.auth.uid == uid;
       allow create, update: if signedIn() && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['q', 'pid', 'd', 'h', 'at', 'dev'])
-        && request.resource.data.q is string && request.resource.data.q.size() <= 1500
-        && request.resource.data.pid is string && request.resource.data.pid.size() <= 20
-        && request.resource.data.d is string && request.resource.data.d.size() <= 800000
-        && request.resource.data.h is int && request.resource.data.at is int
-        && request.resource.data.dev is string && request.resource.data.dev.size() <= 20;
+        && request.resource.data.keys().hasOnly(['q', 'pid', 'd', 'h', 'at', 'dev', 'seen', 'show', 'mode', 'code', 'label'])
+        && (!('q' in request.resource.data) || (request.resource.data.q is string && request.resource.data.q.size() <= 1500))
+        && (!('pid' in request.resource.data) || (request.resource.data.pid is string && request.resource.data.pid.size() <= 20))
+        && (!('d' in request.resource.data) || (request.resource.data.d is string && request.resource.data.d.size() <= 800000))
+        && (!('h' in request.resource.data) || request.resource.data.h is int)
+        && (!('at' in request.resource.data) || request.resource.data.at is int)
+        && (!('seen' in request.resource.data) || request.resource.data.seen is int)
+        && (!('dev' in request.resource.data) || (request.resource.data.dev is string && request.resource.data.dev.size() <= 20))
+        && (!('show' in request.resource.data) || request.resource.data.show is bool)
+        && (!('mode' in request.resource.data) || request.resource.data.mode in ['latihan', 'trial', 'kelas'])
+        && (!('code' in request.resource.data) || (request.resource.data.code is string && request.resource.data.code.size() <= 40))
+        && (!('label' in request.resource.data) || (request.resource.data.label is string && request.resource.data.label.size() <= 80));
     }
 
     // Kerja latihan yang dihantar murid kepada guru kelas; guru buka atau tolak

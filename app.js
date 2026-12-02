@@ -228,6 +228,77 @@
     return h + '</div>' + nav('');
   };
 
+
+  /* ---------------- Muat turun set latihan (PDF / Word) dalam format kertas peperiksaan ---------------- */
+  const SKEMA = { on: false }; let DL = null;
+  const qMarks = (data) => { const m = data.steps.filter((x) => x.mark).map((x) => x.mark); return m.length ? m : ['N1']; };
+  const wordMath = (h) => String(h || '').replace(/<span class="fr"><span>(.*?)<\/span><span>(.*?)<\/span><\/span>/g, (m0, a, b) => (/^[\w.−-]+$/.test(htmlText(a)) ? a : '(' + a + ')') + '/' + (/^[\w.−-]+$/.test(htmlText(b)) ? b : '(' + b + ')')).replace(/<(?!\/?(sup|sub|br|b|i)\b)[^>]*>/g, '');
+  function paperHTML(items, o) {
+    const W = !!o.word, M = (h) => W ? wordMath(h) : h;
+    const tot = items.reduce((a, it) => a + qMarks(it.data).length, 0);
+    const css = `@page{size:A4;margin:16mm 14mm 18mm 16mm}
+      body{font-family:Arial,Helvetica,sans-serif;font-size:11.5pt;color:#000;margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+      h1{font-size:17pt;margin:0 0 2px;letter-spacing:.5px} h2{font-size:12.5pt;margin:14px 0 6px}
+      .cov{border:2px solid #000;padding:12px 14px;margin-bottom:12px} .sm{font-size:9.5pt} .mut{color:#444}
+      table{border-collapse:collapse} .ex td,.ex th{border:1px solid #000;padding:4px 8px;text-align:center;font-size:10pt}
+      .q{width:100%;margin-top:10px;page-break-inside:auto} .q td{vertical-align:top}
+      .qm{padding:2px 10px 8px 0} .qx{width:26mm;border-left:1.5pt solid #000;padding:2px 0 0 6px;font-size:9pt}
+      .num{font-weight:bold;width:9mm} .mk{text-align:right;font-weight:bold;font-size:10pt;margin:4px 0}
+      .work{border:1px solid #8CA3C7;margin-top:6px;background-color:#fff;background-image:linear-gradient(to right,#D5E0F0 1px,transparent 1px),linear-gradient(to bottom,#D5E0F0 1px,transparent 1px);background-size:5mm 5mm}
+      .work,.wl{break-inside:avoid;page-break-inside:avoid}
+      .wl td{border-bottom:1px dotted #777;height:0.75cm}
+      .slot{margin:3px 0;white-space:nowrap} .box{display:inline-block;width:8mm;height:6mm;border:1px solid #000;vertical-align:middle;margin-left:4px}
+      .ans{margin-top:6px} .fr{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;font-size:.9em;line-height:1.1;margin:0 2px} .fr span:first-child{border-bottom:1px solid #000;padding:0 2px}
+      .pb{page-break-before:always} .sk td{border:1px solid #999;padding:4px 6px;vertical-align:top;font-size:10.5pt} .sk .m{width:16mm;text-align:center;font-weight:bold}
+      .foot{text-align:center;font-size:9pt;margin-top:16px;color:#444}`;
+    const B1 = 'border:1pt solid #000', box = `<td width="30" height="20" style="${B1};width:22pt;height:15pt;font-size:8pt">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</td>`;
+    const wCover = `<table width="100%" cellpadding="8" cellspacing="0" style="border:2pt solid #000;border-collapse:collapse"><tr><td valign="top"><p style="margin:0;font-size:17pt"><b>MATEMATIK TAMBAHAN</b></p><p style="margin:0"><b>${esc(o.title)}</b></p><p style="margin:0;font-size:9.5pt">${esc(o.sub || '')}</p></td><td valign="top" align="right" style="font-size:9.5pt">Masa: ${esc(o.time || '-')}<br>${items.length} soalan · ${tot} markah</td></tr>
+      <tr><td style="font-size:10pt">Nama: ________________________________</td><td style="font-size:10pt">Tingkatan: __________</td></tr><tr><td style="font-size:10pt">Sekolah: ______________________________</td><td style="font-size:10pt">Tarikh: ____________</td></tr></table>
+      <p style="font-size:9.5pt;margin:10pt 0 2pt"><b>Arahan:</b></p><ol style="font-size:9.5pt;margin-top:0"><li>Jawab <b>semua</b> soalan.</li><li>Tunjukkan langkah-langkah penting dalam kerja mengira anda di ruang yang disediakan. Ini boleh membantu anda mendapat markah.</li><li>Rajah yang mengiringi soalan tidak dilukis mengikut skala kecuali dinyatakan.</li><li>Markah yang diperuntukkan bagi setiap soalan ditunjukkan dalam kurungan.</li><li>Anda dibenarkan menggunakan kalkulator saintifik.</li></ol>
+      <p style="font-size:12.5pt;margin:10pt 0 4pt"><b>Untuk Kegunaan Pemeriksa</b></p>
+      <table border="1" cellspacing="0" cellpadding="4" style="border-collapse:collapse;font-size:10pt"><tr><th style="${B1}">Soalan</th><th style="${B1}">Markah Penuh</th><th style="${B1};width:90pt">Markah Diperoleh</th></tr>${items.map((it, i) => `<tr><td align="center" style="${B1}">${i + 1}</td><td align="center" style="${B1}">${qMarks(it.data).length}</td><td style="${B1}">&nbsp;</td></tr>`).join('')}<tr><th style="${B1}">Jumlah</th><th style="${B1}">${tot}</th><td style="${B1}">&nbsp;</td></tr></table>`;
+    const wGrid = (rows) => { const cell = '<td width="6%" style="border:0.5pt solid #B9CBE5;width:13pt;font-size:6pt;line-height:6pt">&nbsp;</td>'; const r = '<tr style="height:13pt">' + cell.repeat(16) + '</tr>'; return `<table width="100%" cellspacing="0" cellpadding="0" style="width:100%;border-collapse:collapse;border:0.75pt solid #8CA3C7;margin-top:4pt;table-layout:fixed">${r.repeat(rows)}</table>`; };
+    const wQ = (it, i) => { const d = it.data, ms = qMarks(d), g = genById[it.gid], c = chByKey[g.ch];
+      return `<table width="100%" cellspacing="0" cellpadding="0" style="margin-top:12pt;border-collapse:collapse"><tr><td valign="top" width="5%"><b>${i + 1}</b></td>
+        <td valign="top" width="73%" style="padding-right:8pt">${M(d.q)}<br><span style="font-size:9pt;color:#444">T${c.form} Bab ${c.n} · ${esc(c.name)}</span><p align="right" style="margin:4pt 0"><b>[${ms.length} markah]</b></p><p style="margin:0;font-size:9.5pt"><b>Jawapan / Cara kerja:</b></p>${wGrid(Math.max(7, ms.length * 3 + 2))}<p style="margin:6pt 0 0">Jawapan: ______________________________</p></td>
+        <td valign="top" width="22%" style="border-left:1.5pt solid #000;padding-left:6pt;font-size:9pt"><b>Soalan ${i + 1}</b><table cellspacing="2" cellpadding="1" style="margin-top:4pt">${ms.map((m) => `<tr><td style="font-size:9pt;width:26pt">${m}</td>${box}</tr>`).join('')}<tr><td style="font-size:9pt"><b>Jumlah</b></td>${box}<td style="font-size:9pt">/ ${ms.length}</td></tr></table></td></tr></table>`; };
+    const cover = W ? wCover : `<div class="cov"><table style="width:100%"><tr><td><h1>MATEMATIK TAMBAHAN</h1><div><b>${esc(o.title)}</b></div><div class="sm">${esc(o.sub || '')}</div></td><td style="text-align:right;vertical-align:top" class="sm">Masa: ${esc(o.time || '-')}<br>${items.length} soalan · ${tot} markah</td></tr></table>
+      <table style="width:100%;margin-top:10px" class="sm"><tr><td style="padding:4px 0">Nama: ______________________________________</td><td>Tingkatan: __________</td></tr><tr><td style="padding:4px 0">Sekolah: ____________________________________</td><td>Tarikh: ____________</td></tr></table></div>
+      <div class="sm"><b>Arahan:</b><ol style="margin:4px 0 0 18px;padding:0"><li>Jawab <b>semua</b> soalan.</li><li>Tunjukkan langkah-langkah penting dalam kerja mengira anda di ruang yang disediakan. Ini boleh membantu anda mendapat markah.</li><li>Rajah yang mengiringi soalan tidak dilukis mengikut skala kecuali dinyatakan.</li><li>Markah yang diperuntukkan bagi setiap soalan ditunjukkan dalam kurungan.</li><li>Anda dibenarkan menggunakan kalkulator saintifik.</li></ol></div>
+      <h2>Untuk Kegunaan Pemeriksa</h2>
+      <table class="ex"><tr><th>Soalan</th><th>Markah Penuh</th><th>Markah Diperoleh</th></tr>${items.map((it, i) => `<tr><td>${i + 1}</td><td>${qMarks(it.data).length}</td><td style="min-width:30mm"></td></tr>`).join('')}<tr><th>Jumlah</th><th>${tot}</th><th></th></tr></table>`;
+    const qs = W ? '<br style="page-break-before:always" clear="all">' + items.map(wQ).join('') : items.map((it, i) => {
+      const d = it.data, ms = qMarks(d), g = genById[it.gid], c = chByKey[g.ch];
+      const rows = Math.max(6, ms.length * 3 + 3);
+      const work = W ? `<table class="wl" style="width:100%">${'<tr><td>&nbsp;</td></tr>'.repeat(rows)}</table>` : `<div class="work" style="height:${Math.max(5, ms.length * 2.2 + 1.5).toFixed(1)}cm"></div>`;
+      return `<table class="q"${i ? '' : ' style="page-break-before:always"'}><tr><td class="qm"><table style="width:100%"><tr><td class="num">${i + 1}</td><td>${M(d.q)}<div class="sm mut" style="margin-top:2px">T${c.form} Bab ${c.n} · ${esc(c.name)}</div><div class="mk">[${ms.length} markah]</div>
+        <div class="sm"><b>Jawapan / Cara kerja:</b></div>${work}<div class="ans">Jawapan: ____________________________________</div></td></tr></table></td>
+        <td class="qx"><div style="font-weight:bold;margin-bottom:4px">Soalan ${i + 1}</div>${ms.map((m) => `<div class="slot">${m}<span class="box"></span></div>`).join('')}<div class="slot" style="margin-top:6px;font-weight:bold">Jumlah<span class="box"></span> / ${ms.length}</div></td></tr></table>`;
+    }).join('');
+    const skema = o.skema ? `${W ? '<br style="page-break-before:always" clear="all">' : '<div class="pb"></div>'}<h1 style="margin-top:4px">SKEMA JAWAPAN</h1><div class="sm mut">${esc(o.title)} · K = markah kaedah, N = markah jawapan</div>
+      ${items.map((it, i) => `<h2>Soalan ${i + 1} <span class="sm mut">(${qMarks(it.data).length} markah)</span></h2><table class="sk" border="1" cellspacing="0" cellpadding="4" style="width:100%;border-collapse:collapse">${it.data.steps.map((st) => `<tr><td>${M(st.why)}<div style="font-family:'Cambria Math','Times New Roman',serif">${st.lines.map(M).join('<br>')}</div></td><td class="m">${st.mark || ''}</td></tr>`).join('')}</table>`).join('')}` : '';
+    const head = W ? `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>${esc(o.title)}</title><!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom></w:WordDocument></xml><![endif]--><style>${css}</style></head>`
+      : `<!DOCTYPE html><html lang="ms"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(o.title)}</title><style>${css}@media screen{body{max-width:190mm;margin:12px auto;padding:0 10px}}</style></head>`;
+    return `${head}<body>${cover}${qs}<div class="foot">— KERTAS SOALAN TAMAT —</div>${skema}</body></html>`;
+  }
+  function paperFile(items, o, kind) {
+    const fn = ('AddMath ' + o.title).replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-');
+    if (kind === 'word') {
+      const blob = new Blob(['﻿', paperHTML(items, Object.assign({}, o, { word: true }))], { type: 'application/msword' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fn + '.doc'; document.body.appendChild(a); a.click();
+      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); toast('Fail Word dimuat turun.'); return;
+    }
+    const html = paperHTML(items, o).replace('</body>', '<script>window.onload=function(){setTimeout(function(){window.print()},350)}<\/script></body>');
+    const w = window.open('', '_blank');
+    if (w) { w.document.open(); w.document.write(html); w.document.close(); toast('Pilih "Simpan sebagai PDF" dalam tetingkap cetak.'); return; }
+    const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;width:0;height:0;border:0;right:0;bottom:0'; document.body.appendChild(f);
+    f.contentDocument.open(); f.contentDocument.write(paperHTML(items, o)); f.contentDocument.close();
+    setTimeout(() => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) {} setTimeout(() => f.remove(), 60000); }, 500);
+    toast('Pilih "Simpan sebagai PDF" dalam tetingkap cetak.');
+  }
+  const dlCard = (kind, extra) => `<div class="card" style="gap:8px"><h2>Muat turun ${kind}</h2><span class="mut sm">Kertas seperti peperiksaan: ruang cara kerja berpetak, slot markah K/N dan jumlah markah setiap soalan, serta jadual markah pemeriksa.</span>${extra || ''}
+    <label class="row" style="gap:8px;font-size:14px;font-weight:600"><input type="checkbox" data-act="dlSkema" ${SKEMA.on ? 'checked' : ''} style="width:20px;height:20px"> Sertakan skema jawapan (untuk guru / semakan)</label>
+    <div class="grid2"><button class="btn o" data-act="dlGo" data-v="pdf">PDF / Cetak</button><button class="btn o" data-act="dlGo" data-v="word">Word (.doc)</button></div></div>`;
   V.bab = (key) => {
     const c = chByKey[key]; if (!c) return V.notfound();
     const s = chStat(key), on = isTaught(key);
@@ -239,6 +310,7 @@
         <div class="row" style="height:10px;border-radius:99px;overflow:hidden;gap:2px">${[4, 3, 2, 1, 0].map((k) => s.counts[k] ? `<span style="flex:${s.counts[k]};height:10px;background:${cols[k]}"></span>` : '').join('')}</div>
         <div class="row mut sm" style="flex-wrap:wrap;gap:6px 12px">${[4, 3, 2, 1, 0].map((k) => `<span>${LV[k]} ${s.counts[k]}</span>`).join('')}</div></div>
       <div class="grid2"><a class="btn o" href="#/nota/${key}/${c.topics[0].code}">Buka nota</a><button class="btn" data-act="start" data-src="bab:${key}">Latihan bab</button></div>
+      ${(DL = { src: 'bab', key }, dlCard('set latihan bab', `<label class="f">Bilangan soalan<select class="inp" id="dlN">${[5, 10, 15, 20].map((n) => `<option value="${n}" ${n === 10 ? 'selected' : ''}>${n} soalan</option>`).join('')}</select></label>`))}
       <div class="h2" style="padding-top:6px">Kemahiran</div>
       <div class="chgrid">${c.gens.map((g) => `<button class="ch" data-act="start" data-src="gen:${g.id}" style="padding:10px 12px"><span class="mut sm" style="width:34px;font-weight:700">${g.topic}</span><span class="nm"><b style="font-size:13px;font-weight:600;line-height:1.3">${esc(g.name)}</b><span class="mut sm">Kertas ${g.paper}</span></span>${lvTag(lvl(g.id))}</button>`).join('')}</div>
     </div>` + nav('');
@@ -260,36 +332,69 @@
   };
 
 
-  /* ---------------- Ruang kira-kira (kertas conteng) di bawah soalan; disimpan dalam memori untuk soalan semasa sahaja ---------------- */
-  let SPC = null;
+  /* ---------------- Ruang kira-kira (kertas conteng berpetak) di bawah soalan ---------------- */
+  let SPC = null, SPO = null;
   const spOn = () => { try { return localStorage.getItem('am.spOff') !== '1'; } catch (e) { return true; } };
-  function scratchHTML(obj) {
-    SPC = obj.sp || (obj.sp = { s: [], h: 260, c: '#101828', er: false });
-    const on = spOn();
-    return `<div class="card scr">
-      <div class="row scr-bar"><b style="font-size:13px;flex:1;white-space:nowrap">Ruang kira-kira</b>
-        ${on ? `${[['#101828', 'Hitam'], ['#2F48C4', 'Biru'], ['#D92D20', 'Merah']].map(([c, n]) => `<button class="scr-c" data-act="spPen" data-v="${c}" style="background:${c}" aria-pressed="${!SPC.er && SPC.c === c}" aria-label="Pen ${n}"></button>`).join('')}
-        <button class="scr-b ${SPC.er ? 'on' : ''}" data-act="spErase" aria-pressed="${SPC.er}">Pemadam</button><button class="scr-b" data-act="spUndo">Buat asal</button><button class="scr-b" data-act="spClear">Kosongkan</button>` : ''}
-        <button class="lnk" data-act="spToggle" style="padding:0 0 0 4px">${on ? 'Sembunyi' : 'Buka'}</button></div>
-      ${on ? `<div class="scr-wrap"><canvas id="spc" style="display:block;width:100%;height:${SPC.h}px;touch-action:none;cursor:crosshair" aria-label="Ruang kira-kira"></canvas></div>
-        <div class="row sp"><span class="mut sm">Tulis dengan jari atau pen. Tidak disimpan selepas soalan ini.</span><button class="lnk" data-act="spMore" style="padding:0;white-space:nowrap">+ Tambah ruang</button></div>` : ''}</div>`;
+  const SPCOL = ['#101828', '#2F48C4', '#D92D20'];
+  function spEnc(st) { return st.map((x) => (Math.max(0, SPCOL.indexOf(x.c))) + (x.er ? 'e' : '') + ':' + x.p.map((q) => q[0] + ',' + q[1]).join(' ')).join(';'); }
+  function spDec(d) { if (!d) return []; return String(d).split(';').filter(Boolean).map((t) => { const [h, b] = t.split(':'); return { c: SPCOL[parseInt(h, 10)] || SPCOL[0], er: h.indexOf('e') >= 0, p: (b || '').split(' ').filter(Boolean).map((q) => q.split(',').map(Number)) }; }).filter((x) => x.p.length); }
+  function spPaint(g, strokes, k, W, H) {
+    g.clearRect(0, 0, W, H); g.lineCap = 'round'; g.lineJoin = 'round';
+    strokes.forEach((st) => { g.globalCompositeOperation = st.er ? 'destination-out' : 'source-over'; g.strokeStyle = st.c; g.lineWidth = st.er ? 22 : 2.6; g.beginPath(); g.moveTo(st.p[0][0] * k, st.p[0][1] * k); if (st.p.length === 1) g.lineTo(st.p[0][0] * k + 0.1, st.p[0][1] * k + 0.1); for (let i = 1; i < st.p.length; i++) g.lineTo(st.p[i][0] * k, st.p[i][1] * k); g.stroke(); });
+    g.globalCompositeOperation = 'source-over';
   }
+  /* opt.share: 'murid' | 'guru' (dalam kelas maya) */
+  function scratchHTML(obj, opt) {
+    SPC = obj.sp || (obj.sp = { s: [], h: 260, c: '#101828', er: false });
+    SPO = opt || {};
+    const on = spOn() || SPC.full, F = !!SPC.full, sh = SPO.share;
+    const shBtn = sh ? `<button class="scr-b ${SPC.sharing ? 'on' : ''}" data-act="spShare">${SPC.sharing ? (sh === 'guru' ? 'Henti tunjuk murid' : 'Henti tunjuk guru') : (sh === 'guru' ? 'Tunjuk kepada murid' : 'Tunjuk kepada guru')}</button>` : '';
+    return `<div class="card scr ${F ? 'full' : ''}" id="scrCard">
+      <div class="row scr-bar"><b style="font-size:13px;flex:1;white-space:nowrap">Ruang kira-kira${SPC.sharing ? ' <span class="tag t4" style="padding:1px 6px;font-size:10px">' + (sh === 'guru' ? 'murid sedang melihat' : 'guru boleh melihat') + '</span>' : ''}</b>
+        ${on ? `${[['#101828', 'Hitam'], ['#2F48C4', 'Biru'], ['#D92D20', 'Merah']].map(([c, n]) => `<button class="scr-c" data-act="spPen" data-v="${c}" style="background:${c}" aria-pressed="${!SPC.er && !SPC.pan && SPC.c === c}" aria-label="Pen ${n}"></button>`).join('')}
+        <button class="scr-b ${SPC.er ? 'on' : ''}" data-act="spErase" aria-pressed="${!!SPC.er}">Pemadam</button><button class="scr-b" data-act="spUndo">Buat asal</button><button class="scr-b" data-act="spClear">Kosongkan</button>
+        ${F ? `<button class="scr-b ${SPC.pan ? 'on' : ''}" data-act="spPan" aria-pressed="${!!SPC.pan}">${SPC.pan ? 'Mod tatal' : 'Tatal'}</button>` : ''}
+        ${shBtn}<button class="scr-b" data-act="spFull">${F ? 'Tutup skrin penuh' : 'Skrin penuh'}</button>` : ''}
+        ${F ? '' : `<button class="lnk" data-act="spToggle" style="padding:0 0 0 4px">${on ? 'Sembunyi' : 'Buka'}</button>`}</div>
+      ${F && SPO.q ? `<div class="scr-q">${SPO.q}</div>` : ''}
+      ${on ? `<div class="scr-wrap" id="scrWrap"><canvas id="spc" style="display:block;width:100%;height:${SPC.h}px;touch-action:${SPC.pan || SPC.pen ? 'pan-y' : 'none'};cursor:${SPC.pan ? 'grab' : 'crosshair'}" aria-label="Ruang kira-kira"></canvas></div>
+        <div class="row sp"><span class="mut sm">${F ? (SPC.pen ? 'Pen untuk menulis, jari untuk skrol.' : 'Tekan Tatal untuk skrol dengan jari. Ruang bertambah sendiri bila menulis di bawah.') : 'Tulis dengan jari atau pen. Tidak disimpan selepas soalan ini.'}</span><button class="lnk" data-act="spMore" style="padding:0;white-space:nowrap">+ Tambah ruang</button></div>` : ''}</div>`;
+  }
+  let spSyncT = 0;
+  function spChanged() { if (!SPC || !SPC.sharing || !SPO || !SPO.push) return; clearTimeout(spSyncT); spSyncT = setTimeout(() => SPO.push && SPO.push(SPC), 700); }
   function spMount() {
     const cv = document.getElementById('spc'); if (!cv || !SPC) return;
-    const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = SPC.h; if (!W) return;
-    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
-    const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.lineCap = 'round'; g.lineJoin = 'round';
-    const k = W / 1000, sp = SPC;
-    const style = (st) => { g.globalCompositeOperation = st.er ? 'destination-out' : 'source-over'; g.strokeStyle = st.c; g.lineWidth = st.er ? 22 : 2.6; };
-    const full = () => { g.clearRect(0, 0, W, H); sp.s.forEach((st) => { style(st); g.beginPath(); g.moveTo(st.p[0][0] * k, st.p[0][1] * k); if (st.p.length === 1) g.lineTo(st.p[0][0] * k + 0.1, st.p[0][1] * k + 0.1); for (let i = 1; i < st.p.length; i++) g.lineTo(st.p[i][0] * k, st.p[i][1] * k); g.stroke(); }); };
-    full(); cv._full = full;
+    const sp = SPC, wrap = document.getElementById('scrWrap');
+    if (sp.full) { const minH = Math.round(window.innerHeight * 1.6); if (sp.h < minH) { sp.h = minH; cv.style.height = sp.h + 'px'; } }
+    const dpr = window.devicePixelRatio || 1; let W = cv.clientWidth, H = sp.h; if (!W) return;
+    let k = W / 1000; const g = cv.getContext('2d');
+    const size = () => { W = cv.clientWidth; H = sp.h; k = W / 1000; cv.style.height = H + 'px'; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); g.setTransform(dpr, 0, 0, dpr, 0, 0); spPaint(g, sp.s, k, W, H); };
+    size(); cv._full = () => spPaint(g, sp.s, k, W, H); sp.wpx = () => W;
+    if (wrap && sp.sy) wrap.scrollTop = sp.sy;
+    if (wrap) wrap.addEventListener('scroll', () => { sp.sy = wrap.scrollTop; }, { passive: true });
+    const style = (st) => { g.globalCompositeOperation = st.er ? 'destination-out' : 'source-over'; g.strokeStyle = st.c; g.lineWidth = st.er ? 22 : 2.6; g.lineCap = 'round'; g.lineJoin = 'round'; };
     const pos = (e) => { const r = cv.getBoundingClientRect(); return [Math.round((e.clientX - r.left) / k), Math.round((e.clientY - r.top) / k)]; };
     let cur = null;
-    cv.addEventListener('pointerdown', (e) => { if (e.pointerType === 'pen') sp.pen = true; if (sp.pen && e.pointerType === 'touch') return; e.preventDefault(); cv.setPointerCapture(e.pointerId); cur = { c: sp.c, er: sp.er, p: [pos(e)] }; sp.s.push(cur); style(cur); g.beginPath(); g.moveTo(cur.p[0][0] * k, cur.p[0][1] * k); g.lineTo(cur.p[0][0] * k + 0.1, cur.p[0][1] * k + 0.1); g.stroke(); });
-    cv.addEventListener('pointermove', (e) => { if (!cur || (sp.pen && e.pointerType === 'touch')) return; const q = pos(e), l = cur.p[cur.p.length - 1]; if (Math.abs(q[0] - l[0]) + Math.abs(q[1] - l[1]) < 2) return; cur.p.push(q); style(cur); g.beginPath(); g.moveTo(l[0] * k, l[1] * k); g.lineTo(q[0] * k, q[1] * k); g.stroke(); });
-    const end = () => { cur = null; }; cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+    cv.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'pen' && !sp.pen) { sp.pen = true; cv.style.touchAction = 'pan-y'; }
+      if ((sp.pen || sp.pan) && e.pointerType === 'touch') return;
+      if (sp.pan && e.pointerType === 'mouse') return;
+      e.preventDefault(); cv.setPointerCapture(e.pointerId); cur = { c: sp.c, er: sp.er, p: [pos(e)] }; sp.s.push(cur); style(cur); g.beginPath(); g.moveTo(cur.p[0][0] * k, cur.p[0][1] * k); g.lineTo(cur.p[0][0] * k + 0.1, cur.p[0][1] * k + 0.1); g.stroke();
+    });
+    cv.addEventListener('pointermove', (e) => {
+      if (!cur || ((sp.pen || sp.pan) && e.pointerType === 'touch')) return;
+      const q = pos(e), l = cur.p[cur.p.length - 1]; if (Math.abs(q[0] - l[0]) + Math.abs(q[1] - l[1]) < 2) return;
+      cur.p.push(q); style(cur); g.beginPath(); g.moveTo(l[0] * k, l[1] * k); g.lineTo(q[0] * k, q[1] * k); g.stroke();
+      if (q[1] * k > H - 90) { sp.h += 400; size(); style(cur); }
+    });
+    const end = () => { if (cur) { cur = null; spChanged(); } }; cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+    let rz = 0; const onR = () => { if (!document.body.contains(cv)) { window.removeEventListener('resize', onR); return; } clearTimeout(rz); rz = setTimeout(size, 150); }; window.addEventListener('resize', onR);
   }
-  window.addEventListener('resize', () => spMount());
+  /* Lukis kerja orang lain (baca sahaja) */
+  function spView(cv, d, hU) {
+    if (!cv) return; const W = cv.clientWidth; if (!W) return; const k = W / 1000, H = Math.max(120, Math.round((hU || 300) * k)), dpr = window.devicePixelRatio || 1;
+    cv.style.height = H + 'px'; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); spPaint(g, spDec(d), k, W, H);
+  }
   V.latihan = () => {
     if (!SES) { location.hash = '#/'; return ''; }
     if (SES.done) return V.summary();
@@ -298,7 +403,7 @@
     let h = `<div class="top"><a class="back" href="${SES.back}" data-act="quit" aria-label="Tutup latihan">${IC.x}</a><div style="flex:1;display:flex;flex-direction:column;gap:6px"><div class="row sp mut sm" style="font-weight:700"><span>Soalan ${SES.i + 1} / ${N}</span><span>${g.topic} · ${LV[lvl(g.id)]}</span></div><span class="prog"><i style="width:${((SES.i + (it.checked ? 1 : 0)) / N) * 100}%"></i></span></div></div>
     <div class="wrap">
       <div class="card" style="gap:8px"><span class="tag t1" style="align-self:flex-start">${esc(chByKey[g.ch].name)} · Kertas ${g.paper}</span><div class="q">${q.q}</div></div>
-      ${scratchHTML(it)}
+      ${scratchHTML(it, { q: q.q })}
       ${it.order.map((oi, k) => { const o = q.opts[oi]; let cl = ''; if (it.pick === oi) cl = 'sel'; if (it.checked) { if (o.ok) cl = 'right'; else if (it.pick === oi) cl = 'wrong'; } return `<button class="opt ${cl}" data-act="pick" data-v="${oi}" ${it.checked ? 'disabled' : ''} aria-pressed="${it.pick === oi}"><span class="key">${'ABCD'[k]}</span><span>${o.t}</span></button>`; }).join('')}`;
     if (it.hint && !it.checked) h += `<div class="card" style="border-style:dashed;border-color:#8FA0EC"><span class="sm"><b style="color:var(--pri)">Petunjuk:</b> ${q.steps[0].why}</span><span class="math">${q.steps[0].lines[0]}</span></div>`;
     if (it.checked) {
@@ -345,10 +450,12 @@
       ${groups}
       ${early ? `<div class="why">${early} bab yang dipilih belum diajar di sekolah. Soalan bab itu mungkin terlalu sukar buat masa ini.</div>` : ''}
       <div style="display:flex;flex-direction:column;gap:8px"><span style="font-size:13px;font-weight:800">Fokus soalan</span><div class="grid2">${[['lemah', 'Utamakan bab lemah saya'], ['rata', 'Sama rata semua bab dipilih']].map(([v, t]) => `<button class="pick ${TS.focus === v ? 'on' : ''}" data-act="trFocus" data-v="${v}" aria-pressed="${TS.focus === v}" style="font-size:13px;font-weight:700;padding:10px">${t}</button>`).join('')}</div></div>
+      ${total ? (DL = { src: 'trial' }, dlCard('kertas Trial SPM')) : ''}
       <div class="stick"><div class="card" style="gap:8px"><span class="center sm" style="font-weight:600">${total ? `${total} bab · ${pp.t} · ${pp.q} soalan · ${pp.s}` : 'Pilih sekurang-kurangnya satu bab'}</span><button class="btn" data-act="trMake" ${total ? '' : 'disabled'}>Jana kertas Trial</button></div></div>
     </div>` + nav('trial');
   };
-  function trialMake() {
+  function trialMake() { const pp = PAP[TS.paper]; TR = { items: trialGens().map(makeItem), i: 0, end: Date.now() + pp.min * 60000, paper: pp.t, done: false }; location.hash = '#/trial/run'; }
+  function trialGens() {
     const keys = Object.keys(TS.sel).filter((k) => TS.sel[k] && chByKey[k]), pp = PAP[TS.paper];
     let pool = [].concat(...keys.map((k) => chByKey[k].gens));
     const pref = TS.paper === 3 ? null : TS.paper;
@@ -357,8 +464,7 @@
       gens = []; const per = keys.map((k) => AM.R.shuffle(chByKey[k].gens.filter((g) => !pref || g.paper === pref).concat(chByKey[k].gens.filter((g) => pref && g.paper !== pref))));
       for (let i = 0; gens.length < pp.q; i++) { const lst = per[i % per.length]; gens.push(lst[Math.floor(i / per.length) % lst.length]); }
     } else gens = weighted(pool, pp.q, (g) => Math.pow(5 - lvl(g.id), 2) * (pref && g.paper !== pref ? 0.4 : 1));
-    TR = { items: AM.R.shuffle(gens).map(makeItem), i: 0, end: Date.now() + pp.min * 60000, paper: pp.t, done: false };
-    location.hash = '#/trial/run';
+    return AM.R.shuffle(gens);
   }
   V.trialRun = () => {
     if (!TR) { location.hash = '#/trial'; return ''; }
@@ -366,7 +472,7 @@
     const it = TR.items[TR.i], q = it.data, N = TR.items.length, g = genById[it.gid], answered = TR.items.filter((x) => x.pick != null).length;
     return `<div class="top"><div style="flex:1;display:flex;flex-direction:column;gap:6px"><div class="row sp"><span class="k">${TR.paper} · Soalan ${TR.i + 1}/${N}</span><span class="timer" id="trT"></span></div><span class="prog"><i style="width:${(answered / N) * 100}%"></i></span></div></div>
     <div class="wrap"><div class="card" style="gap:8px"><span class="tag t1" style="align-self:flex-start">T${chByKey[g.ch].form} · ${esc(chByKey[g.ch].name)}</span><div class="q">${q.q}</div></div>
-      ${scratchHTML(it)}
+      ${scratchHTML(it, { q: q.q })}
       ${it.order.map((oi, k) => `<button class="opt ${it.pick === oi ? 'sel' : ''}" data-act="trPick" data-v="${oi}" aria-pressed="${it.pick === oi}"><span class="key">${'ABCD'[k]}</span><span>${q.opts[oi].t}</span></button>`).join('')}
       <div class="row" style="flex-wrap:wrap;gap:6px;padding-top:6px">${TR.items.map((x, i) => `<button data-act="trGo" data-v="${i}" aria-label="Soalan ${i + 1}" style="width:36px;height:36px;border-radius:8px;font-weight:800;font-size:13px;border:${i === TR.i ? '2px solid var(--pri)' : '1px solid var(--line)'};background:${x.pick != null ? 'var(--pri2)' : '#fff'}">${i + 1}</button>`).join('')}</div>
       <div class="stick"><div class="grid2"><button class="btn o" data-act="trPrev" ${TR.i ? '' : 'disabled'}>Sebelum</button>${TR.i + 1 < N ? '<button class="btn" data-act="trNext">Seterusnya</button>' : '<button class="btn g" data-act="trSubmit">Hantar kertas</button>'}</div>
@@ -618,7 +724,7 @@
   let BD = null, MYCLS = null, myClsUnsub = null;
   const htmlText = (h) => String(h).replace(/<span class="fr"><span>(.*?)<\/span><span>(.*?)<\/span><\/span>/g, '($1)/($2)').replace(/<sup>(.*?)<\/sup>/g, '^$1').replace(/<sub>(.*?)<\/sub>/g, '_$1').replace(/<br>/g, '\n').replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
   function boardClose() {
-    wakeOff(); if (!BD) return; try { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch (e) {} BD.unsubC && BD.unsubC(); BD.unsubS && BD.unsubS(); BD.unsubP && BD.unsubP(); BD.unsubM && BD.unsubM(); BD.unsubCh && BD.unsubCh(); BD.unsubVo && BD.unsubVo(); clearInterval(BD.hb); vcLeave(true);
+    wakeOff(); if (!BD) return; try { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch (e) {} BD.unsubC && BD.unsubC(); BD.unsubS && BD.unsubS(); BD.unsubP && BD.unsubP(); BD.unsubM && BD.unsubM(); BD.unsubCh && BD.unsubCh(); BD.unsubVo && BD.unsubVo(); BD.unsubK && BD.unsubK(); if (BD.spObj && BD.spObj.sp && BD.spObj.sp.sharing) kerjaStop(); clearInterval(BD.hb); vcLeave(true);
     if (BD.presOn) FB.db.collection('am_classes').doc(BD.code).collection('presence').doc(U.uid).delete().catch(() => {});
     BD = null;
   }
@@ -782,7 +888,7 @@
     BD.unsubC = ref.onSnapshot((snap) => {
       if (!BD || BD.code !== code) return;
       if (!snap.exists) { BD.err = 'Kelas tidak dijumpai.'; render(); return; }
-      const prev = BD.cls; BD.cls = snap.data(); BD.page = BD.cls.page || 1; strokeSub();
+      const prev = BD.cls; BD.cls = snap.data(); BD.page = BD.cls.page || 1; strokeSub(); BD.kerjaSub && BD.kerjaSub();
       if (VC && VC.code === code && VC.role === 'murid') {
         if (!BD.cls.live) { vcLeave(true); toast('Kelas maya tamat. Suara ditutup.'); }
         else if ((BD.cls.muteAt || 0) > VC.muteAt) { VC.muteAt = BD.cls.muteAt; if (!VC.mute) { vcSetMute(true); toast('Guru membisukan semua murid.'); } }
@@ -790,6 +896,8 @@
       const teach = BD.cls.teacher === U.uid;
       if (!prev || prev.page !== BD.cls.page || prev.q !== BD.cls.q || prev.live !== BD.cls.live || prev.name !== BD.cls.name || prev.meet !== BD.cls.meet || prev.next !== BD.cls.next || prev.note !== BD.cls.note || prev.dur !== BD.cls.dur) render(); else drawBoard();
     }, () => { if (BD) { BD.err = 'Anda tidak mempunyai akses ke papan kelas ini.'; render(); } });
+    BD.kerja = []; const kq = (BD.isT = null, ref.collection('kerja'));
+    BD.unsubK = null; BD.kerjaSub = () => { if (BD.unsubK) return; const staff = (BD.cls && BD.cls.teacher === U.uid) || ADMIN; BD.unsubK = (staff ? kq : kq.where('role', '==', 'guru')).onSnapshot((qs) => { if (!BD || BD.code !== code) return; BD.kerja = qs.docs.map((d) => Object.assign({ id: d.id }, d.data())); kerjaShow(); }, () => {}); }; if (BD.cls) BD.kerjaSub();
     BD.voice = []; BD.unsubVo = ref.collection('voice').onSnapshot((qs) => { if (!BD || BD.code !== code) return; BD.voice = qs.docs.map((d) => Object.assign({ id: d.id }, d.data())); vcSync(); voiceShow(); }, () => {});
     BD.chat = []; BD.unsubCh = ref.collection('chat').orderBy('t', 'desc').limit(150).onSnapshot((qs) => {
       if (!BD || BD.code !== code) return;
@@ -863,7 +971,43 @@
   };
   const offTxt = (c) => (c.liveAt && !(c.next && c.next > ((c.liveAt.toMillis && c.liveAt.toMillis()) || 0))) ? 'Kelas maya telah ditamatkan' : 'Kelas maya belum bermula';
   function qWide() { return window.innerWidth >= 1000; }
-  function classScratch(c, T) { if (!c.q || !(c.live || T || ADMIN)) return ''; if (!BD.spObj || BD.spObj.q !== c.q) BD.spObj = { q: c.q, sp: { s: [], h: 240, c: '#101828', er: false } }; return `<div style="margin:0 -4px">${scratchHTML(BD.spObj)}</div>`; }
+  function classScratch(c, T) {
+    if (!c.q || !(c.live || T || ADMIN)) return '';
+    if (!BD.spObj || BD.spObj.q !== c.q) { if (BD.spObj && BD.spObj.sp && BD.spObj.sp.sharing) kerjaStop(); BD.spObj = { q: c.q, sp: { s: [], h: 240, c: '#101828', er: false } }; }
+    const share = T ? 'guru' : (ADMIN && P.classCode !== BD.code) ? null : 'murid';
+    return `<div style="margin:0 -4px">${scratchHTML(BD.spObj, { q: esc(c.q).replace(/\n/g, '<br>'), share, push: share ? kerjaPush : null, stop: kerjaStop })}</div>`;
+  }
+  /* ---- Perkongsian ruang kira-kira dalam kelas maya ---- */
+  function kerjaPush(sp) {
+    if (!BD || !BD.cls) return; const W = sp.wpx ? sp.wpx() : 360, d = spEnc(sp.s);
+    if (d.length > 800000) { toast('Kerja terlalu panjang untuk dikongsi. Kosongkan sebahagian.'); return; }
+    FB.db.collection('am_classes').doc(BD.code).collection('kerja').doc(U.uid).set({ name: String(P.name || 'Pengguna').slice(0, 60), role: isTeach() ? 'guru' : 'murid', q: String(BD.cls.q || '').slice(0, 300), d, h: Math.round(sp.h * 1000 / Math.max(1, W)), at: Date.now() }).catch(() => toast('Kerja tidak dapat dikongsi. Tampal peraturan Firestore terkini.'));
+  }
+  function kerjaStop() { if (!BD) return; FB.db.collection('am_classes').doc(BD.code).collection('kerja').doc(U.uid).delete().catch(() => {}); }
+  const agoTxt = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'baru sahaja' : m < 60 ? m + ' minit lalu' : Math.round(m / 60) + ' jam lalu'; };
+  function kerjaBody() {
+    if (!BD || !BD.cls) return ''; const T = isTeach() || ADMIN, L = (BD.kerja || []);
+    if (T) {
+      const ms = L.filter((x) => x.role === 'murid').sort((a, b) => b.at - a.at);
+      return `<div class="row sp"><h2>Kerja murid</h2><span class="tag ${ms.length ? 't4' : 't0'}">${ms.length} dikongsi</span></div>
+        ${ms.length ? ms.map((x) => `<div class="kj"><div class="row sp"><b style="font-size:14px">${esc(x.name)}</b><span class="mut sm">${agoTxt(x.at)}</span></div><div class="kj-prev" data-act="kvOpen" data-v="${esc(x.id)}" role="button" aria-label="Lihat kerja ${esc(x.name)}"><canvas data-kj="${esc(x.id)}" style="display:block;width:100%"></canvas></div><button class="lnk" style="padding:0;align-self:flex-start" data-act="kvOpen" data-v="${esc(x.id)}">Lihat besar</button></div>`).join('') + (isTeach() ? '<button class="lnk" style="padding:0;color:#B42318;align-self:flex-start" data-act="kjClear">Kosongkan senarai kerja murid</button>' : '') : '<span class="mut sm">Belum ada murid berkongsi kerja. Murid tekan "Tunjuk kepada guru" di ruang kira-kira mereka.</span>'}`;
+    }
+    const gx = L.find((x) => x.role === 'guru');
+    if (!gx) return '';
+    return `<div class="row sp"><h2>Cara kerja guru</h2><span class="tag t4">langsung</span></div><div class="kj-prev" style="max-height:none" data-act="kvOpen" data-v="${esc(gx.id)}" role="button" aria-label="Lihat cara kerja guru"><canvas data-kj="${esc(gx.id)}" style="display:block;width:100%"></canvas></div><button class="lnk" style="padding:0;align-self:flex-start" data-act="kvOpen" data-v="${esc(gx.id)}">Skrin penuh</button>`;
+  }
+  function kerjaCard() { const b = kerjaBody(); return `<div class="card kjcard" id="kjCard" style="gap:8px;${b ? '' : 'display:none'}">${b}</div>`; }
+  function kerjaShow() {
+    const el = document.getElementById('kjCard'); if (el) { const b = kerjaBody(); el.innerHTML = b; el.style.display = b ? '' : 'none'; }
+    document.querySelectorAll('canvas[data-kj]').forEach((cv) => { const x = (BD.kerja || []).find((y) => y.id === cv.dataset.kj); if (x) spView(cv, x.d, x.h); });
+    const v = document.getElementById('kvCanvas'); if (v && BD.kv) { const x = (BD.kerja || []).find((y) => y.id === BD.kv); if (x) spView(v, x.d, Math.max(x.h, 600)); }
+  }
+  function kerjaViewer() {
+    if (!BD || !BD.kv) return ''; const x = (BD.kerja || []).find((y) => y.id === BD.kv);
+    if (!x) return '';
+    return `<div class="kview" role="dialog" aria-label="Kerja ${esc(x.name)}"><div class="row sp" style="gap:8px"><div style="min-width:0"><b>${x.role === 'guru' ? 'Cara kerja guru' : esc(x.name)}</b><div class="mut sm">${agoTxt(x.at)} · dikemas kini secara langsung</div></div><button class="btn o" style="width:auto;padding:8px 14px" data-act="kvClose">Tutup</button></div>
+      ${x.q ? `<div class="scr-q">${esc(x.q).replace(/\n/g, '<br>')}</div>` : ''}<div class="scr-wrap" style="flex:1;overflow-y:auto"><canvas id="kvCanvas" style="display:block;width:100%"></canvas></div></div>`;
+  }
   function qCard(c, T) {
     if (!c.q && !(T && BD.picker)) return '';
     return `<div class="card qcard" style="gap:8px">
@@ -889,7 +1033,7 @@
       ${c.live ? '' : T || ADMIN ? `<div class="tip" style="padding:10px 12px;background:#FFFAEB;border-color:#FEC84B"><span style="font-size:13px"><b>Papan luar talian.</b> ${T ? 'Murid tidak nampak papan ini sehingga anda tekan Mula kelas maya. Anda boleh sediakan tulisan dahulu.' : 'Murid tidak nampak papan ini kerana kelas maya tidak berlangsung.'}</span></div>` : ''}
       <div class="row sp" style="gap:8px">${T ? `<span class="mut sm">${BD.penOnly ? 'Mod pen: sentuhan jari diabaikan' : 'Tulis dengan jari atau pen stylus'}</span>` : '<span></span>'}<span class="row" style="gap:6px">${VC && VC.code === code ? `<button class="btn ${VC.mute ? 'g' : 'o'}" id="bdMicBtn" style="width:auto;padding:6px 12px;font-size:13px" data-act="vcMute">${VC.mute ? 'Buka mik' : 'Bisu'}</button>` : ''}<button class="btn ${BD.chatOpen ? 'o' : ''}" id="bdChatBtn" style="width:auto;padding:6px 12px;font-size:13px" data-act="bdChat">Chat kelas</button>${boardOn() ? `<button class="btn o" style="width:auto;padding:6px 12px;font-size:13px" data-act="bdFull">${BD.full ? 'Keluar skrin penuh' : 'Skrin penuh'}</button>` : ''}</span></div>
       ${qWide() ? '' : qCard(c, T)}
-      ${boardOn() ? `<div id="bdWrap" style="position:relative;background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden;touch-action:${T ? 'none' : 'auto'}"><canvas id="bd" style="display:block;width:100%;cursor:${T ? 'crosshair' : 'default'}" aria-label="Papan putih kelas"></canvas></div>` : `<div class="offboard"><span class="offdot"></span><b style="font-size:17px">${offTxt(c)}</b><span class="mut sm">Papan putih luar talian. Ia akan dibuka secara automatik apabila guru memulakan kelas maya; tidak perlu muat semula halaman.</span></div>`}</div>${qWide() ? '' : classScratch(c, T)}<div class="room-side">${qWide() ? qCard(c, T) : ''}${chatBox()}<div class="side-extra">
+      ${boardOn() ? `<div id="bdWrap" style="position:relative;background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden;touch-action:${T ? 'none' : 'auto'}"><canvas id="bd" style="display:block;width:100%;cursor:${T ? 'crosshair' : 'default'}" aria-label="Papan putih kelas"></canvas></div>` : `<div class="offboard"><span class="offdot"></span><b style="font-size:17px">${offTxt(c)}</b><span class="mut sm">Papan putih luar talian. Ia akan dibuka secara automatik apabila guru memulakan kelas maya; tidak perlu muat semula halaman.</span></div>`}</div>${qWide() ? '' : classScratch(c, T) + (T || ADMIN ? '' : kerjaCard())}<div class="room-side">${qWide() ? qCard(c, T) + (T || ADMIN ? '' : kerjaCard()) : ''}${T || ADMIN ? kerjaCard() : ''}${chatBox()}<div class="side-extra">
       ${schedCardFull(code)}
       ${T ? `<div class="card" style="gap:8px"><button class="row sp" data-act="bdSet" aria-expanded="${!!BD.setOpen}" style="border:0;background:none;padding:0;width:100%;text-align:left"><h2>Tetapan kelas</h2><span class="lnk" style="padding:0">${BD.setOpen ? 'Tutup' : 'Buka'}</span></button>
         ${BD.setOpen ? `<label class="f">Pautan Google Meet<input class="inp" id="bdMeet" inputmode="url" placeholder="https://meet.google.com/abc-defg-hij" value="${esc(c.meet || '')}"></label>
@@ -993,8 +1137,9 @@
     else html = V.notfound();
     app.className = (r === 'latihan' || (r === 'trial' && a === 'run' && TR && !TR.done) || r === 'daftar') ? 'nonav' : (r === 'papan' && BD && BD.solo) ? 'nonav solo-app' : '';
     const keepMsg = document.getElementById('bdMsg'), kv = keepMsg ? keepMsg.value : '', kf = keepMsg && document.activeElement === keepMsg;
+    if (r === 'papan' && BD && BD.kv) html += kerjaViewer();
     app.innerHTML = html;
-    spMount();
+    spMount(); if (r === 'papan' && BD) kerjaShow();
     if (kv || kf) { const m2 = document.getElementById('bdMsg'); if (m2) { m2.value = kv; if (kf) m2.focus(); } }
     if (r === 'papan') { boardMount(); showPresence(); chatShow(); }
     if (r === 'trial' && a === 'run' && TR && !TR.done) {
@@ -1148,12 +1293,32 @@
       i.focus();
     },
     bdDelMsg: (d) => { if (!confirm('Padam mesej ini?')) return; FB.db.collection('am_classes').doc(BD.code).collection('chat').doc(d.v).delete().catch(() => toast('Mesej tidak dapat dipadam.')); },
-    spPen: (d) => { SPC.c = d.v; SPC.er = false; render(); },
-    spErase: () => { SPC.er = !SPC.er; render(); },
-    spUndo: () => { SPC.s.pop(); const cv = document.getElementById('spc'); if (cv && cv._full) cv._full(); },
-    spClear: () => { if (SPC.s.length > 3 && !confirm('Kosongkan ruang kira-kira?')) return; SPC.s = []; const cv = document.getElementById('spc'); if (cv && cv._full) cv._full(); },
+    dlSkema: (d, el) => { SKEMA.on = !SKEMA.on; setTimeout(() => { el.checked = SKEMA.on; }, 0); },
+    dlGo: (d) => {
+      if (!DL) return; let items, o;
+      if (DL.src === 'bab') {
+        const c = chByKey[DL.key], n = +((document.getElementById('dlN') || {}).value || 10);
+        const gens = weighted(c.gens, n, (g) => Math.pow(5 - lvl(g.id), 2) + 1);
+        items = gens.map((g) => ({ gid: g.id, data: g.gen() }));
+        o = { title: 'Set Latihan · T' + c.form + ' Bab ' + c.n + ' ' + c.name, sub: 'Tingkatan ' + c.form + ' · Bab ' + c.n + ': ' + c.name, time: Math.round(n * 6) + ' minit' };
+      } else {
+        const pp = PAP[TS.paper]; items = trialGens().map((g) => ({ gid: g.id, data: g.gen() }));
+        o = { title: 'Kertas Percubaan SPM · ' + pp.t, sub: Object.keys(TS.sel).filter((k) => TS.sel[k] && chByKey[k]).length + ' bab dipilih', time: pp.s };
+      }
+      o.skema = SKEMA.on; paperFile(items, o, d.v);
+    },
+    kvOpen: (d) => { BD.kv = d.v; document.body.classList.add('noscroll'); render(); layerOpen('kview', () => { if (BD) { BD.kv = null; document.body.classList.remove('noscroll'); render(); } }); },
+    kvClose: () => { if (!layerClose('kview')) { BD.kv = null; document.body.classList.remove('noscroll'); render(); } },
+    kjClear: () => { if (!confirm('Padam semua kerja murid yang dikongsi?')) return; (BD.kerja || []).filter((x) => x.role === 'murid').forEach((x) => FB.db.collection('am_classes').doc(BD.code).collection('kerja').doc(x.id).delete().catch(() => {})); },
+    spPen: (d) => { SPC.c = d.v; SPC.er = false; SPC.pan = false; render(); },
+    spErase: () => { SPC.er = !SPC.er; SPC.pan = false; render(); },
+    spUndo: () => { SPC.s.pop(); const cv = document.getElementById('spc'); if (cv && cv._full) cv._full(); spChanged(); },
+    spClear: () => { if (SPC.s.length > 3 && !confirm('Kosongkan ruang kira-kira?')) return; SPC.s = []; const cv = document.getElementById('spc'); if (cv && cv._full) cv._full(); spChanged(); },
     spToggle: () => { try { localStorage.setItem('am.spOff', spOn() ? '1' : '0'); } catch (e) {} render(); },
-    spMore: () => { SPC.h += 220; const y = window.scrollY; render(); window.scrollTo(0, y); },
+    spMore: () => { SPC.h += 300; const y = window.scrollY; render(); window.scrollTo(0, y); },
+    spPan: () => { SPC.pan = !SPC.pan; render(); },
+    spFull: () => { const sp = SPC; layerToggle('scrfull', !sp.full, (v) => { sp.full = v; document.body.classList.toggle('noscroll', v); if (!v) sp.pan = false; render(); if (!v) { const c = document.getElementById('scrCard'); if (c) c.scrollIntoView({ block: 'start' }); } }); },
+    spShare: () => { if (!SPO || !SPO.push) return; const sp = SPC; if (sp.sharing) { sp.sharing = false; SPO.stop && SPO.stop(); toast('Berhenti berkongsi.'); } else { sp.sharing = true; SPO.push(sp); toast(SPO.share === 'guru' ? 'Murid kini boleh melihat ruang kira-kira anda.' : 'Guru kini boleh melihat kerja anda.'); } render(); },
     schNew: () => { SCH.edit = 'new'; schedShow(); layerOpen('sch', () => { if (SCH) { SCH.edit = null; schedShow(); } }); },
     schEdit: (d) => { SCH.edit = d.v; schedShow(); layerOpen('sch', () => { if (SCH) { SCH.edit = null; schedShow(); } }); const el = document.getElementById('schAt'); if (el) el.scrollIntoView({ block: 'center' }); },
     schClose: () => { if (!layerClose('sch')) { SCH.edit = null; schedShow(); } },

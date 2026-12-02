@@ -178,3 +178,11 @@ svg text{font-family:inherit}
 .scr-b{border:1px solid var(--line);background:#fff;border-radius:8px;padding:4px 8px;font-size:12px;font-weight:700;color:var(--pri);cursor:pointer}
 .scr-b.on{background:var(--pri);color:#fff;border-color:var(--pri)}
 .scr-wrap{border:1px solid #C9D6EA;border-radius:10px;overflow:hidden;background-color:#FFFFFF;background-image:linear-gradient(to right,#DCE6F5 1px,transparent 1px),linear-gradient(to bottom,#DCE6F5 1px,transparent 1px);background-size:20px 20px;background-position:-1px -1px}
+.card.scr.full{position:fixed;inset:0;z-index:300;border-radius:0;max-width:none;margin:0;padding:10px 12px calc(10px + env(safe-area-inset-bottom));display:flex;flex-direction:column}
+.card.scr.full{overflow:hidden}.card.scr.full .scr-wrap{flex:1 1 0;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch}.kview .scr-wrap{min-height:0}
+.scr-q{font-size:14px;max-height:22vh;overflow:auto;background:var(--pri2);border-radius:8px;padding:6px 10px}
+body.noscroll{overflow:hidden}
+.kj{display:flex;flex-direction:column;gap:6px;padding:8px 0;border-top:1px solid #EEF0F5}
+.kj-prev{max-height:170px;overflow:hidden;border:1px solid #C9D6EA;border-radius:8px;cursor:pointer;background-color:#fff;background-image:linear-gradient(to right,#DCE6F5 1px,transparent 1px),linear-gradient(to bottom,#DCE6F5 1px,transparent 1px);background-size:20px 20px}
+.kview{position:fixed;inset:0;z-index:310;background:var(--bg);display:flex;flex-direction:column;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
+body.noscroll .room-side,body.noscroll .room-main{position:static!important;z-index:auto}

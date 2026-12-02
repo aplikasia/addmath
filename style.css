@@ -186,3 +186,4 @@ body.noscroll{overflow:hidden}
 .kj-prev{max-height:170px;overflow:hidden;border:1px solid #C9D6EA;border-radius:8px;cursor:pointer;background-color:#fff;background-image:linear-gradient(to right,#DCE6F5 1px,transparent 1px),linear-gradient(to bottom,#DCE6F5 1px,transparent 1px);background-size:20px 20px}
 .kview{position:fixed;inset:0;z-index:310;background:var(--bg);display:flex;flex-direction:column;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
 body.noscroll .room-side,body.noscroll .room-main{position:static!important;z-index:auto}
+.padpanel{position:fixed;inset:0;z-index:400;background:rgba(16,24,40,.55);display:flex;align-items:center;justify-content:center;padding:16px}

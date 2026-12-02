@@ -335,6 +335,8 @@
 
   /* ---------------- Ruang kira-kira (kertas conteng berpetak) di bawah soalan ---------------- */
   let SPC = null, SPO = null;
+  const DEVID = (() => { try { let d = sessionStorage.getItem('am.dev'); if (!d) { d = Math.random().toString(36).slice(2, 10); sessionStorage.setItem('am.dev', d); } return d; } catch (e) { return Math.random().toString(36).slice(2, 10); } })();
+
   const spOn = () => { try { return localStorage.getItem('am.spOff') !== '1'; } catch (e) { return true; } };
   const SPCOL = ['#101828', '#2F48C4', '#D92D20'];
   function spEnc(st) { return st.map((x) => (Math.max(0, SPCOL.indexOf(x.c))) + (x.er ? 'e' : '') + ':' + x.p.map((q) => q[0] + ',' + q[1]).join(' ')).join(';'); }
@@ -348,14 +350,16 @@
   function scratchHTML(obj, opt) {
     SPC = obj.sp || (obj.sp = { s: [], h: 260, c: '#101828', er: false });
     SPO = opt || {};
+    if (SPO.pad) { if (!SPC.pid) SPC.pid = Math.random().toString(36).slice(2, 10); SPC.qt = htmlText(SPO.q || ''); if (PAD.on && !LOCAL && FB) { padWatch(); SPO.sync = true; SPO.push = padPush; if (PAD.last !== SPC.pid) setTimeout(() => padPush(SPC), 50); } }
     const on = spOn() || SPC.full, F = !!SPC.full, sh = SPO.share;
+    const padBtn = !SPO.solo && !LOCAL && FB && (SPO.pad || SPO.share === 'murid') ? `<button class="scr-b ${SPO.pad && PAD.on ? 'on' : ''}" data-act="padOpen">Peranti kedua</button>` : '';
     const shBtn = sh ? `<button class="scr-b ${SPC.sharing ? 'on' : ''}" data-act="spShare">${SPC.sharing ? (sh === 'guru' ? 'Henti tunjuk murid' : 'Henti tunjuk guru') : (sh === 'guru' ? 'Tunjuk kepada murid' : 'Tunjuk kepada guru')}</button>` : '';
     return `<div class="card scr ${F ? 'full' : ''}" id="scrCard">
       <div class="row scr-bar"><b style="font-size:13px;flex:1;white-space:nowrap">Ruang kira-kira${SPC.sharing ? ' <span class="tag t4" style="padding:1px 6px;font-size:10px">' + (sh === 'guru' ? 'murid sedang melihat' : 'guru boleh melihat') + '</span>' : ''}</b>
         ${on ? `${[['#101828', 'Hitam'], ['#2F48C4', 'Biru'], ['#D92D20', 'Merah']].map(([c, n]) => `<button class="scr-c" data-act="spPen" data-v="${c}" style="background:${c}" aria-pressed="${!SPC.er && !SPC.pan && SPC.c === c}" aria-label="Pen ${n}"></button>`).join('')}
         <button class="scr-b ${SPC.er ? 'on' : ''}" data-act="spErase" aria-pressed="${!!SPC.er}">Pemadam</button><button class="scr-b" data-act="spUndo">Buat asal</button><button class="scr-b" data-act="spClear">Kosongkan</button>
         ${F ? `<button class="scr-b ${SPC.pan ? 'on' : ''}" data-act="spPan" aria-pressed="${!!SPC.pan}">${SPC.pan ? 'Mod tatal' : 'Tatal'}</button>` : ''}
-        ${SPO.solo ? `<a class="scr-b" href="#/papan/${esc(SPO.solo)}" style="text-decoration:none">‹ Keluar</a>` : ''}${shBtn}${SPO.item && canSend() ? `<button class="scr-b ${SPO.item.sent ? 'on' : ''}" data-act="spSend" ${SPO.item.sending ? 'disabled' : ''}>${SPO.item.sending ? 'Menghantar…' : SPO.item.sent ? 'Dihantar ✓ · hantar lagi' : 'Hantar kepada guru'}</button>` : ''}${SPO.solo ? '' : `<button class="scr-b" data-act="spFull">${F ? 'Tutup skrin penuh' : 'Skrin penuh'}</button>`}` : ''}
+        ${SPO.solo ? `<a class="scr-b" href="${SPO.solo === 'pad' ? '#/' : '#/papan/' + esc(SPO.solo)}" style="text-decoration:none">‹ Keluar</a>` : ''}${padBtn}${shBtn}${SPO.item && canSend() ? `<button class="scr-b ${SPO.item.sent ? 'on' : ''}" data-act="spSend" ${SPO.item.sending ? 'disabled' : ''}>${SPO.item.sending ? 'Menghantar…' : SPO.item.sent ? 'Dihantar ✓ · hantar lagi' : 'Hantar kepada guru'}</button>` : ''}${SPO.solo ? '' : `<button class="scr-b" data-act="spFull">${F ? 'Tutup skrin penuh' : 'Skrin penuh'}</button>`}` : ''}
         ${F ? '' : `<button class="lnk" data-act="spToggle" style="padding:0 0 0 4px">${on ? 'Sembunyi' : 'Buka'}</button>`}</div>
       ${F && SPO.q ? `<div class="scr-q">${SPO.q}</div>` : ''}
       ${on ? `<div class="scr-wrap" id="scrWrap"><canvas id="spc" style="display:block;width:100%;height:${SPC.h}px;touch-action:${SPC.pan || SPC.pen ? 'pan-y' : 'none'};cursor:${SPC.pan ? 'grab' : 'crosshair'}" aria-label="Ruang kira-kira"></canvas></div>
@@ -396,6 +400,54 @@
     if (!cv) return; const W = cv.clientWidth; if (!W) return; const k = W / 1000, H = Math.max(120, Math.round((hU || 300) * k)), dpr = window.devicePixelRatio || 1;
     cv.style.height = H + 'px'; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); spPaint(g, spDec(d), k, W, H);
   }
+
+  /* ---------------- Peranti kedua untuk ruang kira-kira latihan / Trial (am_pad/{uid}) ---------------- */
+  const PAD = { on: (() => { try { return localStorage.getItem('am.pad') === '1'; } catch (e) { return false; } })(), unsub: null, last: null, doc: null, obj: null };
+  const padLink = () => APPURL + '#/pad';
+  function padRef() { return FB.db.collection('am_pad').doc(U.uid); }
+  function padWatch() {
+    if (PAD.unsub || LOCAL || !FB || !U) return;
+    PAD.unsub = padRef().onSnapshot((d) => {
+      const x = d.exists ? d.data() : null; PAD.doc = x; if (!x || x.dev === DEVID) return;
+      const r = route().r;
+      if (r === 'pad') {
+        if (!PAD.obj || PAD.obj.sp.pid !== x.pid) { PAD.obj = { sp: { s: spDec(x.d), h: 600, c: '#101828', er: false, full: true, pid: x.pid, qt: x.q, lastAt: x.at } }; render(); return; }
+        padApply(PAD.obj.sp, x); return;
+      }
+      if (SPC && SPC.pid && SPC.pid === x.pid) padApply(SPC, x);
+    }, () => {});
+  }
+  function padApply(sp, x) {
+    if (sp.lastAt && x.at <= sp.lastAt) return; sp.lastAt = x.at; sp.s = spDec(x.d);
+    const cv = document.getElementById('spc');
+    if (cv && SPC === sp) { const W = cv.clientWidth || 360, need = Math.round((x.h || 0) * W / 1000); if (need > sp.h) { sp.h = need; render(); } else if (cv._full) cv._full(); }
+  }
+  function padPush(sp) {
+    if (LOCAL || !FB || !U || !sp.pid) return;
+    const W = sp.wpx ? sp.wpx() : 360, d = spEnc(sp.s); if (d.length > 800000) { toast('Kerja terlalu panjang untuk diselaraskan.'); return; }
+    const at = Date.now(); sp.lastAt = at; PAD.last = sp.pid;
+    padRef().set({ q: String(sp.qt || '').slice(0, 1500), pid: sp.pid, d, h: Math.round(sp.h * 1000 / Math.max(1, W)), at, dev: DEVID }).catch(() => toast('Peranti kedua tidak dapat diselaraskan. Tampal peraturan Firestore terkini.'));
+  }
+  V.pad = () => {
+    if (LOCAL || !FB) return `<div class="wrap" style="padding-top:40px"><div class="card"><b>Peranti kedua perlukan log masuk Google.</b><a class="btn o" href="#/">‹ Keluar</a></div></div>`;
+    padWatch();
+    if (!PAD.obj && PAD.doc) PAD.obj = { sp: { s: spDec(PAD.doc.d), h: 600, c: '#101828', er: false, full: true, pid: PAD.doc.pid, qt: PAD.doc.q, lastAt: PAD.doc.at } };
+    if (!PAD.obj) return `<div class="wrap" style="padding-top:40px"><div class="offboard"><span class="offdot"></span><b style="font-size:17px">Menunggu soalan dari peranti pertama</b><span class="mut sm">Buka latihan atau Trial SPM di peranti pertama dan tekan "Peranti kedua" di ruang kira-kira. Soalan dan kertas akan muncul di sini secara automatik.</span><a class="btn o" style="width:auto" href="#/">‹ Keluar</a></div></div>`;
+    PAD.obj.sp.full = true;
+    return scratchHTML(PAD.obj, { q: htText(PAD.obj.sp.qt), solo: 'pad', sync: true, push: padPush });
+  };
+  function padPanel() {
+    const el = document.getElementById('padPanel'); if (el) { el.remove(); return; }
+    const cls = SPO && SPO.share === 'murid' && BD ? BD.code : null, link = cls ? soloLink(cls) : padLink();
+    if (!cls) { PAD.on = true; try { localStorage.setItem('am.pad', '1'); } catch (e) {} padWatch(); SPO.sync = true; SPO.push = padPush; if (SPC) padPush(SPC); }
+    const d = document.createElement('div'); d.id = 'padPanel'; d.className = 'padpanel';
+    d.innerHTML = `<div class="card" style="gap:10px;max-width:420px;width:100%"><div class="row sp"><h2>Peranti kedua sebagai papan tulis</h2><button class="lnk" style="padding:0" data-act="padClose">Tutup</button></div>
+      <span class="mut sm">1. Log masuk akaun yang sama di tablet atau telefon kedua.<br>2. Imbas kod QR ini atau buka pautan.<br>3. Tulis di peranti kedua. Tulisan muncul di sini, dan sebaliknya.</span>
+      <img alt="Kod QR pautan peranti kedua" width="200" height="200" style="align-self:center;border-radius:8px;background:#fff" src="https://api.qrserver.com/v1/create-qr-code/?size=400x400&margin=8&data=${encodeURIComponent(link)}">
+      <div class="mut sm" style="word-break:break-all;text-align:center">${esc(link)}</div>
+      <button class="btn o" data-act="padCopy" data-v="${esc(link)}">Salin pautan</button></div>`;
+    document.body.appendChild(d);
+  }
   V.latihan = () => {
     if (!SES) { location.hash = '#/'; return ''; }
     if (SES.done) return V.summary();
@@ -404,7 +456,7 @@
     let h = `<div class="top"><a class="back" href="${SES.back}" data-act="quit" aria-label="Tutup latihan">${IC.x}</a><div style="flex:1;display:flex;flex-direction:column;gap:6px"><div class="row sp mut sm" style="font-weight:700"><span>Soalan ${SES.i + 1} / ${N}</span><span>${g.topic} · ${LV[lvl(g.id)]}</span></div><span class="prog"><i style="width:${((SES.i + (it.checked ? 1 : 0)) / N) * 100}%"></i></span></div></div>
     <div class="wrap">
       <div class="card" style="gap:8px"><span class="tag t1" style="align-self:flex-start">${esc(chByKey[g.ch].name)} · Kertas ${g.paper}</span><div class="q">${q.q}</div></div>
-      ${scratchHTML(it, { q: q.q, item: it, kind: 'Latihan' })}
+      ${scratchHTML(it, { q: q.q, item: it, kind: 'Latihan', pad: true })}
       ${it.order.map((oi, k) => { const o = q.opts[oi]; let cl = ''; if (it.pick === oi) cl = 'sel'; if (it.checked) { if (o.ok) cl = 'right'; else if (it.pick === oi) cl = 'wrong'; } return `<button class="opt ${cl}" data-act="pick" data-v="${oi}" ${it.checked ? 'disabled' : ''} aria-pressed="${it.pick === oi}"><span class="key">${'ABCD'[k]}</span><span>${o.t}</span></button>`; }).join('')}`;
     if (it.hint && !it.checked) h += `<div class="card" style="border-style:dashed;border-color:#8FA0EC"><span class="sm"><b style="color:var(--pri)">Petunjuk:</b> ${q.steps[0].why}</span><span class="math">${q.steps[0].lines[0]}</span></div>`;
     if (it.checked) {
@@ -473,7 +525,7 @@
     const it = TR.items[TR.i], q = it.data, N = TR.items.length, g = genById[it.gid], answered = TR.items.filter((x) => x.pick != null).length;
     return `<div class="top"><div style="flex:1;display:flex;flex-direction:column;gap:6px"><div class="row sp"><span class="k">${TR.paper} · Soalan ${TR.i + 1}/${N}</span><span class="timer" id="trT"></span></div><span class="prog"><i style="width:${(answered / N) * 100}%"></i></span></div></div>
     <div class="wrap"><div class="card" style="gap:8px"><span class="tag t1" style="align-self:flex-start">T${chByKey[g.ch].form} · ${esc(chByKey[g.ch].name)}</span><div class="q">${q.q}</div></div>
-      ${scratchHTML(it, { q: q.q, item: it, kind: 'Trial SPM' })}
+      ${scratchHTML(it, { q: q.q, item: it, kind: 'Trial SPM', pad: true })}
       ${it.order.map((oi, k) => `<button class="opt ${it.pick === oi ? 'sel' : ''}" data-act="trPick" data-v="${oi}" aria-pressed="${it.pick === oi}"><span class="key">${'ABCD'[k]}</span><span>${q.opts[oi].t}</span></button>`).join('')}
       <div class="row" style="flex-wrap:wrap;gap:6px;padding-top:6px">${TR.items.map((x, i) => `<button data-act="trGo" data-v="${i}" aria-label="Soalan ${i + 1}" style="width:36px;height:36px;border-radius:8px;font-weight:800;font-size:13px;border:${i === TR.i ? '2px solid var(--pri)' : '1px solid var(--line)'};background:${x.pick != null ? 'var(--pri2)' : '#fff'}">${i + 1}</button>`).join('')}</div>
       <div class="stick"><div class="grid2"><button class="btn o" data-act="trPrev" ${TR.i ? '' : 'disabled'}>Sebelum</button>${TR.i + 1 < N ? '<button class="btn" data-act="trNext">Seterusnya</button>' : '<button class="btn g" data-act="trSubmit">Hantar kertas</button>'}</div>
@@ -1056,7 +1108,6 @@
     return `<div style="margin:0 -4px">${scratchHTML(o, { q: c.q ? esc(c.q).replace(/\n/g, '<br>') : '', share, sync: M, solo, push: share ? kerjaPush : null, stop: kerjaStop })}</div>`;
   }
   /* Penyegerakan ruang kira-kira murid antara peranti (peranti kedua sebagai papan tulis) */
-  const DEVID = (() => { try { let d = sessionStorage.getItem('am.dev'); if (!d) { d = Math.random().toString(36).slice(2, 10); sessionStorage.setItem('am.dev', d); } return d; } catch (e) { return Math.random().toString(36).slice(2, 10); } })();
   function kerjaApply(x) {
     if (!BD || !BD.cls || !BD.spObj || !x || x.dev === DEVID) return;
     if ((x.q || '') !== String(BD.cls.q || '').slice(0, 300)) return;
@@ -1239,6 +1290,7 @@
     else if (r === 'akaun') html = V.akaun();
     else if (r === 'guru') html = V.guru(a);
     else if (r === 'hantar') html = V.hantar(a);
+    else if (r === 'pad') html = V.pad();
     else if (r === 'papan') html = V.papan(a, b);
     else if (r === 'admin') html = V.admin(a, b);
     else if (r === 'daftar') html = V.daftar(true);
@@ -1250,7 +1302,7 @@
       else if (r === 'papan' && b === 'tulis' && a) PARENT = '#/papan/' + a;
       else if (r === 'papan' && BD && BD.full && a) PARENT = isTeach() ? '#/guru/' + a : ADMIN ? '#/admin/kelas/' + a : '#/';
     }
-    app.className = (r === 'latihan' || (r === 'trial' && a === 'run' && TR && !TR.done) || r === 'daftar') ? 'nonav' : (r === 'papan' && BD && (BD.solo || BD.soloM)) ? 'nonav solo-app' : '';
+    app.className = (r === 'latihan' || (r === 'trial' && a === 'run' && TR && !TR.done) || r === 'daftar') ? 'nonav' : (r === 'papan' && BD && (BD.solo || BD.soloM)) || r === 'pad' ? 'nonav solo-app' : '';
     const keepMsg = document.getElementById('bdMsg'), kv = keepMsg ? keepMsg.value : '', kf = keepMsg && document.activeElement === keepMsg;
     if (r === 'papan' && BD && BD.kv) html += kerjaViewer();
     app.innerHTML = html;
@@ -1315,6 +1367,7 @@
     LAYERS.length = 0;
   });
   document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && BD && BD.full) layerClose('full'); });
+  window.addEventListener('hashchange', () => { const pp = document.getElementById('padPanel'); if (pp) pp.remove(); });
   window.addEventListener('hashchange', () => { if (jumping) return; const k = location.hash; if (k !== lastRoute) { lastRoute = k; if (!/^#\/papan/.test(k)) boardClose(); if (!/^#\/(papan|admin\/kelas)/.test(k)) schedStop(); if (!/^#\/daftar/.test(k)) V._df = null; homeEdit = false; render(); window.scrollTo(0, 0); } });
 
   /* ---------------- tindakan ---------------- */
@@ -1431,6 +1484,9 @@
       }
       o.skema = SKEMA.on; paperFile(items, o, d.v);
     },
+    padOpen: () => { padPanel(); },
+    padClose: () => { const el = document.getElementById('padPanel'); if (el) el.remove(); },
+    padCopy: (d) => { try { navigator.clipboard.writeText(d.v).then(() => toast('Pautan disalin'), () => toast(d.v)); } catch (e) { toast(d.v); } },
     spSend: () => { if (SPO && SPO.item) hantarSend(SPO.item, SPO.kind || 'Latihan'); },
     htOpen: (d) => { FB.db.collection('am_hantar').doc(d.v).update({ status: 'dibuka' }).then(() => { location.hash = '#/hantar/' + d.v; }).catch(() => toast('Tidak dapat dibuka. Tampal peraturan Firestore terkini.')); },
     htNo: (d) => { if (!confirm('Tolak kerja ini? Murid akan nampak kerja ditolak.')) return; FB.db.collection('am_hantar').doc(d.v).update({ status: 'ditolak' }).then(() => { if (route().a) location.hash = '#/hantar'; }).catch(() => toast('Tidak dapat dikemas kini.')); },
@@ -1512,6 +1568,12 @@
     adReload: () => { AD.users = null; render(); },
     logout: () => { if (!confirm('Log keluar?')) return; FB.auth.signOut(); }
   };
+  document.addEventListener('click', (e) => {
+    const pp = document.getElementById('padPanel'); if (!pp || !pp.contains(e.target)) return;
+    const b = e.target.closest('[data-act]');
+    if (!b) { if (e.target === pp) pp.remove(); return; }
+    e.preventDefault(); if (ACT[b.dataset.act]) ACT[b.dataset.act](b.dataset, b);
+  });
   app.addEventListener('click', (e) => {
     const b = e.target.closest('[data-act]'); if (!b || !app.contains(b)) return;
     const f = ACT[b.dataset.act]; if (!f) return;

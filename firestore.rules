@@ -17,6 +17,18 @@ service cloud.firestore {
         && (!('teacher' in d) || d.teacher is bool)
         && (!('skills' in d) || d.skills.size() <= 200);
     }
+    // Ruang kira-kira latihan diselaraskan ke peranti kedua pengguna yang sama
+    match /am_pad/{uid} {
+      allow read, delete: if signedIn() && request.auth.uid == uid;
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['q', 'pid', 'd', 'h', 'at', 'dev'])
+        && request.resource.data.q is string && request.resource.data.q.size() <= 1500
+        && request.resource.data.pid is string && request.resource.data.pid.size() <= 20
+        && request.resource.data.d is string && request.resource.data.d.size() <= 800000
+        && request.resource.data.h is int && request.resource.data.at is int
+        && request.resource.data.dev is string && request.resource.data.dev.size() <= 20;
+    }
+
     // Kerja latihan yang dihantar murid kepada guru kelas; guru buka atau tolak
     match /am_hantar/{id} {
       allow read: if signedIn() && (resource.data.uid == request.auth.uid || resource.data.teacher == request.auth.uid || isAdmin());

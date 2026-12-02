@@ -341,6 +341,13 @@
   const SPCOL = ['#101828', '#2F48C4', '#D92D20'];
   function spEnc(st) { return st.map((x) => (Math.max(0, SPCOL.indexOf(x.c))) + (x.er ? 'e' : '') + ':' + x.p.map((q) => q[0] + ',' + q[1]).join(' ')).join(';'); }
   function spDec(d) { if (!d) return []; return String(d).split(';').filter(Boolean).map((t) => { const [h, b] = t.split(':'); return { c: SPCOL[parseInt(h, 10)] || SPCOL[0], er: h.indexOf('e') >= 0, p: (b || '').split(' ').filter(Boolean).map((q) => q.split(',').map(Number)) }; }).filter((x) => x.p.length); }
+  /* Kertas bernombor: lebar 1000 unit, tinggi PGH unit; kertas tidak bergerak semasa menulis */
+  const PGH = 750;
+  function spNorm(sp) { if (!sp.pages) { sp.pages = [sp.s || []]; sp.pg = 0; } if (!sp.pages.length) sp.pages.push([]); sp.pg = Math.max(0, Math.min(sp.pg || 0, sp.pages.length - 1)); sp.s = sp.pages[sp.pg]; return sp; }
+  function spEncAll(sp) { spNorm(sp); return '@' + sp.pg + '|' + sp.pages.map(spEnc).join('|'); }
+  function spDecAll(d) { d = String(d || ''); if (d.charAt(0) !== '@') return { pg: 0, pages: [spDec(d)], old: true }; const parts = d.split('|'), pages = parts.slice(1).map(spDec); if (!pages.length) pages.push([]); return { pg: Math.min(parseInt(parts[0].slice(1), 10) || 0, pages.length - 1), pages }; }
+  function spSetAll(sp, d) { const x = spDecAll(d), changed = !sp.pages || x.pages.length !== sp.pages.length || x.pg !== sp.pg; sp.pages = x.pages; sp.pg = x.pg; sp.s = sp.pages[sp.pg]; return changed; }
+  const spEmpty = (sp) => spNorm(sp).pages.every((p) => !p.length);
   function spPaint(g, strokes, k, W, H) {
     g.clearRect(0, 0, W, H); g.lineCap = 'round'; g.lineJoin = 'round';
     strokes.forEach((st) => { g.globalCompositeOperation = st.er ? 'destination-out' : 'source-over'; g.strokeStyle = st.c; g.lineWidth = st.er ? 22 : 2.6; g.beginPath(); g.moveTo(st.p[0][0] * k, st.p[0][1] * k); if (st.p.length === 1) g.lineTo(st.p[0][0] * k + 0.1, st.p[0][1] * k + 0.1); for (let i = 1; i < st.p.length; i++) g.lineTo(st.p[i][0] * k, st.p[i][1] * k); g.stroke(); });
@@ -348,7 +355,7 @@
   }
   /* opt.share: 'murid' | 'guru' (dalam kelas maya) */
   function scratchHTML(obj, opt) {
-    SPC = obj.sp || (obj.sp = { s: [], h: 260, c: '#101828', er: false });
+    SPC = spNorm(obj.sp || (obj.sp = { pages: [[]], pg: 0, c: '#101828', er: false }));
     SPO = opt || {};
     if (SPO.pad && !SPO.solo) {
       if (!SPC.pid) SPC.pid = Math.random().toString(36).slice(2, 10);
@@ -365,49 +372,58 @@
     const shBtn = sh ? `<button class="scr-b ${SPC.sharing ? 'on' : ''}" data-act="spShare">${SPC.sharing ? (sh === 'guru' ? 'Henti tunjuk murid' : 'Henti tunjuk guru') : (sh === 'guru' ? 'Tunjuk kepada murid' : 'Tunjuk kepada guru')}</button>` : '';
     return `<div class="card scr ${F ? 'full' : ''}" id="scrCard">
       <div class="row scr-bar"><b style="font-size:13px;flex:1;white-space:nowrap">${SPO.tag ? '<span class="tag t1" style="padding:1px 8px;font-size:11px;margin-right:6px">' + esc(SPO.tag) + '</span>' : ''}Ruang kira-kira${SPC.sharing ? ' <span class="tag t4" style="padding:1px 6px;font-size:10px">' + (sh === 'guru' ? 'murid sedang melihat' : 'guru boleh melihat') + '</span>' : ''}</b>
-        ${on ? `${[['#101828', 'Hitam'], ['#2F48C4', 'Biru'], ['#D92D20', 'Merah']].map(([c, n]) => `<button class="scr-c" data-act="spPen" data-v="${c}" style="background:${c}" aria-pressed="${!SPC.er && !SPC.pan && SPC.c === c}" aria-label="Pen ${n}"></button>`).join('')}
+        ${on ? `${[['#101828', 'Hitam'], ['#2F48C4', 'Biru'], ['#D92D20', 'Merah']].map(([c, n]) => `<button class="scr-c" data-act="spPen" data-v="${c}" style="background:${c}" aria-pressed="${!SPC.er && SPC.c === c}" aria-label="Pen ${n}"></button>`).join('')}
         <button class="scr-b ${SPC.er ? 'on' : ''}" data-act="spErase" aria-pressed="${!!SPC.er}">Pemadam</button><button class="scr-b" data-act="spUndo">Buat asal</button><button class="scr-b" data-act="spClear">Kosongkan</button>
-        ${F ? `<button class="scr-b ${SPC.pan ? 'on' : ''}" data-act="spPan" aria-pressed="${!!SPC.pan}">${SPC.pan ? 'Mod tatal' : 'Tatal'}</button>` : ''}
         ${SPO.solo === 'pad' ? `<button class="scr-b" data-act="padStop">Tutup peranti kedua</button>` : SPO.solo ? `<a class="scr-b" href="#/papan/${esc(SPO.solo)}" style="text-decoration:none">‹ Keluar</a>` : ''}${padBtn}${shBtn}${SPO.item && canSend() ? `<button class="scr-b ${SPO.item.sent ? 'on' : ''}" data-act="spSend" ${SPO.item.sending ? 'disabled' : ''}>${SPO.item.sending ? 'Menghantar…' : SPO.item.sent ? 'Dihantar ✓ · hantar lagi' : 'Hantar kepada guru'}</button>` : ''}${SPO.solo ? '' : `<button class="scr-b" data-act="spFull">${F ? 'Tutup skrin penuh' : 'Skrin penuh'}</button>`}` : ''}
         ${F ? '' : `<button class="lnk" data-act="spToggle" style="padding:0 0 0 4px">${on ? 'Sembunyi' : 'Buka'}</button>`}</div>
       ${F && SPO.q ? `<div class="scr-q">${SPO.q}</div>` : ''}
-      ${on ? `<div class="scr-wrap" id="scrWrap"><canvas id="spc" style="display:block;width:100%;height:${SPC.h}px;touch-action:${SPC.pan || SPC.pen ? 'pan-y' : 'none'};cursor:${SPC.pan ? 'grab' : 'crosshair'}" aria-label="Ruang kira-kira"></canvas></div>
-        <div class="row sp"><span class="mut sm">${F ? (SPC.pen ? 'Pen untuk menulis, jari untuk skrol.' : 'Tekan Tatal untuk skrol dengan jari. Ruang bertambah sendiri bila menulis di bawah.') : 'Tulis dengan jari atau pen. Tidak disimpan selepas soalan ini.'}</span><button class="lnk" data-act="spMore" style="padding:0;white-space:nowrap">+ Tambah ruang</button></div>` : ''}</div>`;
+      ${on ? `<div class="scr-wrap" id="scrWrap"><canvas id="spc" class="scr-cv" aria-label="Ruang kira-kira, kertas ${SPC.pg + 1} daripada ${SPC.pages.length}"></canvas></div>
+        <div class="row sp scr-pages"><span class="row" style="gap:6px"><button class="scr-b" data-act="spPg" data-v="-1" ${SPC.pg > 0 ? '' : 'disabled'} aria-label="Kertas sebelum">‹</button><b style="font-size:13px;white-space:nowrap">Kertas ${SPC.pg + 1} / ${SPC.pages.length}</b><button class="scr-b" data-act="spPg" data-v="1" ${SPC.pg < SPC.pages.length - 1 ? '' : 'disabled'} aria-label="Kertas seterusnya">›</button></span>
+          <span class="mut sm scr-hint">${F ? 'Kertas tidak bergerak semasa menulis.' : 'Tidak disimpan selepas soalan ini.'}</span><button class="scr-b" data-act="spNewPg">+ Kertas baru</button></div>` : ''}</div>`;
   }
   let spSyncT = 0;
   function spChanged() { if (!SPC || !SPO || !SPO.push || !(SPC.sharing || SPO.sync)) return; const sp = SPC, push = SPO.push; clearTimeout(spSyncT); spSyncT = setTimeout(() => push(sp), 600); }
   function spMount() {
     const cv = document.getElementById('spc'); if (!cv || !SPC) return;
-    const sp = SPC, wrap = document.getElementById('scrWrap');
-    if (sp.full) { const minH = Math.round(window.innerHeight * 1.6); if (sp.h < minH) { sp.h = minH; cv.style.height = sp.h + 'px'; } }
-    const dpr = window.devicePixelRatio || 1; let W = cv.clientWidth, H = sp.h; if (!W) return;
-    let k = W / 1000; const g = cv.getContext('2d');
-    const size = () => { W = cv.clientWidth; H = sp.h; k = W / 1000; cv.style.height = H + 'px'; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); g.setTransform(dpr, 0, 0, dpr, 0, 0); spPaint(g, sp.s, k, W, H); };
+    const sp = spNorm(SPC), wrap = document.getElementById('scrWrap'), dpr = window.devicePixelRatio || 1, g = cv.getContext('2d');
+    let W = 0, H = 0, k = 1;
+    const size = () => {
+      const aw = wrap ? wrap.clientWidth : cv.parentElement.clientWidth; if (!aw) return;
+      let w = aw; if (sp.full && wrap) { const ah = wrap.clientHeight; if (ah > 60) w = Math.min(aw, Math.floor(ah * 1000 / PGH)); }
+      W = Math.max(200, w - 2); H = Math.round(W * PGH / 1000); k = W / 1000;
+      cv.style.width = W + 'px'; cv.style.height = H + 'px'; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+      g.setTransform(dpr, 0, 0, dpr, 0, 0); spPaint(g, sp.s, k, W, H);
+    };
     size(); cv._full = () => spPaint(g, sp.s, k, W, H); sp.wpx = () => W;
-    if (wrap && sp.sy) wrap.scrollTop = sp.sy;
-    if (wrap) wrap.addEventListener('scroll', () => { sp.sy = wrap.scrollTop; }, { passive: true });
     const style = (st) => { g.globalCompositeOperation = st.er ? 'destination-out' : 'source-over'; g.strokeStyle = st.c; g.lineWidth = st.er ? 22 : 2.6; g.lineCap = 'round'; g.lineJoin = 'round'; };
-    const pos = (e) => { const r = cv.getBoundingClientRect(); return [Math.round((e.clientX - r.left) / k), Math.round((e.clientY - r.top) / k)]; };
+    const pos = (e) => { const r = cv.getBoundingClientRect(); return [Math.round(Math.max(0, Math.min(W, e.clientX - r.left)) / k), Math.round(Math.max(0, Math.min(H, e.clientY - r.top)) / k)]; };
     let cur = null;
+    /* halang halaman bergerak (skrol, zum, tarik) semasa menulis di atas kertas */
+    const stop = (e) => { if (e.cancelable) e.preventDefault(); };
+    cv.addEventListener('touchstart', stop, { passive: false }); cv.addEventListener('touchmove', stop, { passive: false });
     cv.addEventListener('pointerdown', (e) => {
-      if (e.pointerType === 'pen' && !sp.pen) { sp.pen = true; cv.style.touchAction = 'pan-y'; }
-      if ((sp.pen || sp.pan) && e.pointerType === 'touch') return;
-      if (sp.pan && e.pointerType === 'mouse') return;
-      e.preventDefault(); cv.setPointerCapture(e.pointerId); cur = { c: sp.c, er: sp.er, p: [pos(e)] }; sp.s.push(cur); style(cur); g.beginPath(); g.moveTo(cur.p[0][0] * k, cur.p[0][1] * k); g.lineTo(cur.p[0][0] * k + 0.1, cur.p[0][1] * k + 0.1); g.stroke();
+      if (e.pointerType === 'pen') sp.pen = true;
+      if (sp.pen && e.pointerType === 'touch') return; /* tapak tangan diabaikan bila pen digunakan */
+      e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (x) {}
+      cur = { c: sp.c, er: sp.er, p: [pos(e)] }; sp.s.push(cur); style(cur); g.beginPath(); g.moveTo(cur.p[0][0] * k, cur.p[0][1] * k); g.lineTo(cur.p[0][0] * k + 0.1, cur.p[0][1] * k + 0.1); g.stroke();
     });
     cv.addEventListener('pointermove', (e) => {
-      if (!cur || ((sp.pen || sp.pan) && e.pointerType === 'touch')) return;
-      const q = pos(e), l = cur.p[cur.p.length - 1]; if (Math.abs(q[0] - l[0]) + Math.abs(q[1] - l[1]) < 2) return;
-      cur.p.push(q); style(cur); g.beginPath(); g.moveTo(l[0] * k, l[1] * k); g.lineTo(q[0] * k, q[1] * k); g.stroke();
-      if (q[1] * k > H - 90) { sp.h += 400; size(); style(cur); }
+      if (!cur || (sp.pen && e.pointerType === 'touch')) return; e.preventDefault();
+      const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+      for (const ev of (evs.length ? evs : [e])) { const q = pos(ev), l = cur.p[cur.p.length - 1]; if (Math.abs(q[0] - l[0]) + Math.abs(q[1] - l[1]) < 2) continue; cur.p.push(q); style(cur); g.beginPath(); g.moveTo(l[0] * k, l[1] * k); g.lineTo(q[0] * k, q[1] * k); g.stroke(); }
     });
     const end = () => { if (cur) { cur = null; spChanged(); } }; cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
     let rz = 0; const onR = () => { if (!document.body.contains(cv)) { window.removeEventListener('resize', onR); return; } clearTimeout(rz); rz = setTimeout(size, 150); }; window.addEventListener('resize', onR);
   }
   /* Lukis kerja orang lain (baca sahaja) */
   function spView(cv, d, hU) {
-    if (!cv) return; const W = cv.clientWidth; if (!W) return; const k = W / 1000, H = Math.max(120, Math.round((hU || 300) * k)), dpr = window.devicePixelRatio || 1;
-    cv.style.height = H + 'px'; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); spPaint(g, spDec(d), k, W, H);
+    if (!cv) return; const W = cv.clientWidth; if (!W) return; const k = W / 1000, dpr = window.devicePixelRatio || 1, x = spDecAll(d);
+    if (x.old) { const H = Math.max(120, Math.round((hU || 300) * k)); cv.style.height = H + 'px'; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); spPaint(g, x.pages[0], k, W, H); return; }
+    const L = x.pages.map((p, i) => i).filter((i) => x.pages[i].length || i === 0), Hp = Math.round(PGH * k), gap = 26, H = L.length * Hp + (L.length - 1) * gap;
+    cv.style.height = H + 'px'; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+    const tmp = document.createElement('canvas'); tmp.width = Math.round(W * dpr); tmp.height = Math.round(Hp * dpr); const tg = tmp.getContext('2d'); tg.setTransform(dpr, 0, 0, dpr, 0, 0);
+    L.forEach((i, n) => { const y = n * (Hp + gap); spPaint(tg, x.pages[i], k, W, Hp); g.drawImage(tmp, 0, y, W, Hp); if (n) { g.fillStyle = '#EEF1FA'; g.fillRect(0, y - gap, W, gap); } if (L.length > 1) { g.fillStyle = '#2F48C4'; g.font = '600 12px Inter, Arial, sans-serif'; g.fillText('Kertas ' + (i + 1), 8, y + 16); } });
   }
 
   /* ---------------- Peranti kedua: tempat TULIS yang sentiasa aktif (am_pad/{uid}) ----------------
@@ -437,20 +453,20 @@
     }, () => {});
   }
   setInterval(() => { const a = padAlive(); if (a !== PAD.wasAlive) { PAD.wasAlive = a; if (document.getElementById('scrCard') && route().r !== 'pad') render(); } }, 20000);
-  const padObjFrom = (x) => ({ sp: { s: spDec(x.d), h: 600, c: '#101828', er: false, full: true, pid: x.pid, qt: x.q, lastAt: x.at, sharing: !!x.show, mode: x.mode || 'latihan', code: x.code || '', label: x.label || '' } });
+  const padObjFrom = (x) => ({ sp: { pages: spDecAll(x.d).pages, pg: spDecAll(x.d).pg, c: '#101828', er: false, full: true, pid: x.pid, qt: x.q, lastAt: x.at, sharing: !!x.show, mode: x.mode || 'latihan', code: x.code || '', label: x.label || '' } });
   function padApply(sp, x) {
-    if (sp.lastAt && x.at <= sp.lastAt) return; sp.lastAt = x.at; sp.s = spDec(x.d);
+    if (sp.lastAt && x.at <= sp.lastAt) return; sp.lastAt = x.at; const pgChanged = spSetAll(sp, x.d);
     const shareChanged = typeof x.show === 'boolean' && x.show !== !!sp.sharing; if (shareChanged) sp.sharing = x.show;
     /* peranti pertama dalam kelas: teruskan kepada guru / peranti /tulis */
     if (route().r === 'papan' && SPO && SPO.share === 'murid' && SPC === sp) kerjaPush(sp);
     const cv = document.getElementById('spc');
-    if (cv && SPC === sp) { const W = cv.clientWidth || 360, need = Math.round((x.h || 0) * W / 1000); if (need > sp.h || shareChanged) { if (need > sp.h) sp.h = need; render(); } else if (cv._full) cv._full(); }
+    if (cv && SPC === sp) { if (pgChanged || shareChanged) render(); else if (cv._full) cv._full(); }
   }
   function padPush(sp, extra) {
     if (LOCAL || !FB || !U || !sp.pid) return;
-    const W = sp.wpx ? sp.wpx() : 360, d = spEnc(sp.s); if (d.length > 800000) { toast('Kerja terlalu panjang untuk diselaraskan.'); return; }
+    const d = spEncAll(sp); if (d.length > 800000) { toast('Kerja terlalu panjang untuk diselaraskan.'); return; }
     const at = Date.now(); sp.lastAt = at; if (route().r !== 'pad') PAD.last = sp.pid;
-    const doc = Object.assign({ q: String(sp.qt || '').slice(0, 1500), pid: sp.pid, d, h: Math.round(sp.h * 1000 / Math.max(1, W)), at, dev: DEVID, show: !!sp.sharing, mode: sp.mode || 'latihan', code: sp.code || '', label: String(sp.label || '').slice(0, 80) }, extra || {});
+    const doc = Object.assign({ q: String(sp.qt || '').slice(0, 1500), pid: sp.pid, d, h: PGH, at, dev: DEVID, show: !!sp.sharing, mode: sp.mode || 'latihan', code: sp.code || '', label: String(sp.label || '').slice(0, 80) }, extra || {});
     padRef().set(doc, { merge: true }).catch(() => toast('Peranti kedua tidak dapat diselaraskan. Tampal peraturan Firestore terkini.'));
   }
   function padIdle() { if (route().r === 'pad' || !padOn() || PAD.last === 'idle') return; PAD.last = 'idle'; padRef().set({ pid: 'idle', q: '', d: '', h: 0, at: Date.now(), dev: DEVID }, { merge: true }).catch(() => {}); }
@@ -633,14 +649,14 @@
   function hantarSend(it, kind) {
     if (!canSend()) { toast('Anda belum dimasukkan ke mana-mana kelas. Minta admin masukkan anda ke kelas.'); return; }
     if (!MYCLS || !MYCLS.teacher) { toast('Kelas anda belum ada guru.'); return; }
-    const g = genById[it.gid], c = chByKey[g.ch], d = it.data, sp = it.sp || { s: [], h: 260 };
-    if (!sp.s.length && !confirm('Ruang kira-kira masih kosong. Hantar juga?')) return;
-    const W = sp.wpx ? sp.wpx() : 360, enc = spEnc(sp.s);
+    const g = genById[it.gid], c = chByKey[g.ch], d = it.data, sp = spNorm(it.sp || { pages: [[]], pg: 0 });
+    if (spEmpty(sp) && !confirm('Ruang kira-kira masih kosong. Hantar juga?')) return;
+    const enc = spEncAll(sp);
     if (enc.length > 800000) { toast('Kerja terlalu panjang untuk dihantar.'); return; }
     const right = d.opts.find((o) => o.ok);
     const doc = { uid: U.uid, name: String(P.name || 'Murid').slice(0, 60), code: P.classCode, teacher: MYCLS.teacher, kind, ch: ('T' + c.form + ' Bab ' + c.n + ' · ' + c.name).slice(0, 120),
       q: htmlText(d.q).slice(0, 1500), pick: it.pick != null ? htmlText(d.opts[it.pick].t).slice(0, 300) : '', ok: it.checked && it.pick != null ? (d.opts[it.pick].ok ? 'betul' : 'salah') : '',
-      jaw: right ? htmlText(right.t).slice(0, 300) : '', d: enc, h: Math.round(sp.h * 1000 / Math.max(1, W)), at: Date.now(), status: 'baru' };
+      jaw: right ? htmlText(right.t).slice(0, 300) : '', d: enc, h: PGH, at: Date.now(), status: 'baru' };
     it.sending = true; render();
     FB.db.collection('am_hantar').doc().set(doc).then(() => { it.sending = false; it.sent = true; render(); toast('Kerja dihantar. Guru akan dapat pesanan.'); })
       .catch(() => { it.sending = false; render(); toast('Kerja tidak dapat dihantar. Pastikan anda ahli kelas dan peraturan Firestore terkini.'); });
@@ -1151,17 +1167,17 @@
     if (!BD || !BD.cls || !BD.spObj || !x || x.dev === DEVID) return;
     if ((x.q || '') !== String(BD.cls.q || '').slice(0, 300)) return;
     const sp = BD.spObj.sp; if (sp.lastAt && x.at <= sp.lastAt) return;
-    sp.lastAt = x.at; sp.s = spDec(x.d); sp.sharing = x.show !== false && !!x.show;
+    sp.lastAt = x.at; const pgChanged = spSetAll(sp, x.d); const sh0 = !!sp.sharing; sp.sharing = x.show !== false && !!x.show;
     const cv = document.getElementById('spc');
-    if (cv && SPC === sp) { const W = cv.clientWidth || 360, need = Math.round((x.h || 0) * W / 1000); if (need > sp.h) { sp.h = need; render(); } else if (cv._full) { cv._full(); const bt = document.querySelector('[data-act=spShare]'); if (bt && (bt.classList.contains('on') !== !!sp.sharing)) render(); } }
+    if (cv && SPC === sp) { if (pgChanged || sh0 !== !!sp.sharing) render(); else if (cv._full) cv._full(); }
     else if (route().r === 'papan') render();
   }
   /* ---- Perkongsian ruang kira-kira dalam kelas maya ---- */
   function kerjaPush(sp) {
-    if (!BD || !BD.cls) return; const W = sp.wpx ? sp.wpx() : 360, d = spEnc(sp.s);
+    if (!BD || !BD.cls) return; const d = spEncAll(sp);
     if (d.length > 800000) { toast('Kerja terlalu panjang untuk dikongsi. Kosongkan sebahagian.'); return; }
     const at = Date.now(); sp.lastAt = at;
-    FB.db.collection('am_classes').doc(BD.code).collection('kerja').doc(U.uid).set({ name: String(P.name || 'Pengguna').slice(0, 60), role: isTeach() ? 'guru' : 'murid', q: String(BD.cls.q || '').slice(0, 300), d, h: Math.round(sp.h * 1000 / Math.max(1, W)), at, show: !!sp.sharing, dev: DEVID }).catch(() => { if (sp.sharing) toast('Kerja tidak dapat dikongsi. Tampal peraturan Firestore terkini.'); });
+    FB.db.collection('am_classes').doc(BD.code).collection('kerja').doc(U.uid).set({ name: String(P.name || 'Pengguna').slice(0, 60), role: isTeach() ? 'guru' : 'murid', q: String(BD.cls.q || '').slice(0, 300), d, h: PGH, at, show: !!sp.sharing, dev: DEVID }).catch(() => { if (sp.sharing) toast('Kerja tidak dapat dikongsi. Tampal peraturan Firestore terkini.'); });
   }
   function kerjaStop() {
     if (!BD) return; const ref = FB.db.collection('am_classes').doc(BD.code).collection('kerja').doc(U.uid);
@@ -1537,14 +1553,14 @@
     kvOpen: (d) => { BD.kv = d.v; document.body.classList.add('noscroll'); render(); layerOpen('kview', () => { if (BD) { BD.kv = null; document.body.classList.remove('noscroll'); render(); } }); },
     kvClose: () => { if (!layerClose('kview')) { BD.kv = null; document.body.classList.remove('noscroll'); render(); } },
     kjClear: () => { if (!confirm('Padam semua kerja murid yang dikongsi?')) return; (BD.kerja || []).filter((x) => x.role === 'murid').forEach((x) => FB.db.collection('am_classes').doc(BD.code).collection('kerja').doc(x.id).delete().catch(() => {})); },
-    spPen: (d) => { SPC.c = d.v; SPC.er = false; SPC.pan = false; render(); },
-    spErase: () => { SPC.er = !SPC.er; SPC.pan = false; render(); },
+    spPen: (d) => { SPC.c = d.v; SPC.er = false; render(); },
+    spErase: () => { SPC.er = !SPC.er; render(); },
+    spPg: (d) => { spNorm(SPC); SPC.pg = Math.max(0, Math.min(SPC.pages.length - 1, SPC.pg + (+d.v))); SPC.s = SPC.pages[SPC.pg]; render(); spChanged(); },
+    spNewPg: () => { spNorm(SPC); if (SPC.pages.length >= 20) { toast('Maksimum 20 kertas.'); return; } SPC.pages.push([]); SPC.pg = SPC.pages.length - 1; SPC.s = SPC.pages[SPC.pg]; render(); spChanged(); },
     spUndo: () => { SPC.s.pop(); const cv = document.getElementById('spc'); if (cv && cv._full) cv._full(); spChanged(); },
-    spClear: () => { if (SPC.s.length > 3 && !confirm('Kosongkan ruang kira-kira?')) return; SPC.s = []; const cv = document.getElementById('spc'); if (cv && cv._full) cv._full(); spChanged(); },
+    spClear: () => { if (SPC.s.length > 3 && !confirm('Kosongkan ruang kira-kira?')) return; SPC.s = SPC.pages[SPC.pg] = []; const cv = document.getElementById('spc'); if (cv && cv._full) cv._full(); spChanged(); },
     spToggle: () => { try { localStorage.setItem('am.spOff', spOn() ? '1' : '0'); } catch (e) {} render(); },
-    spMore: () => { SPC.h += 300; const y = window.scrollY; render(); window.scrollTo(0, y); },
-    spPan: () => { SPC.pan = !SPC.pan; render(); },
-    spFull: () => { const sp = SPC; layerToggle('scrfull', !sp.full, (v) => { sp.full = v; sp.fullL = v; document.body.classList.toggle('noscroll', v); if (!v) sp.pan = false; render(); if (!v) { const c = document.getElementById('scrCard'); if (c) c.scrollIntoView({ block: 'start' }); } }); },
+    spFull: () => { const sp = SPC; layerToggle('scrfull', !sp.full, (v) => { sp.full = v; sp.fullL = v; document.body.classList.toggle('noscroll', v); render(); if (!v) { const c = document.getElementById('scrCard'); if (c) c.scrollIntoView({ block: 'start' }); } }); },
     spShare: () => { if (!SPO || !SPO.push) return; const sp = SPC; if (sp.sharing) { sp.sharing = false; SPO.stop && SPO.stop(); toast('Berhenti berkongsi.'); } else { sp.sharing = true; SPO.push(sp); toast(SPO.share === 'guru' ? 'Murid kini boleh melihat ruang kira-kira anda.' : 'Guru kini boleh melihat kerja anda.'); } render(); },
     schNew: () => { SCH.edit = 'new'; schedShow(); layerOpen('sch', () => { if (SCH) { SCH.edit = null; schedShow(); } }); },
     schEdit: (d) => { SCH.edit = d.v; schedShow(); layerOpen('sch', () => { if (SCH) { SCH.edit = null; schedShow(); } }); const el = document.getElementById('schAt'); if (el) el.scrollIntoView({ block: 'center' }); },

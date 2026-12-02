@@ -121,7 +121,9 @@ service cloud.firestore {
         allow read: if signedIn() && (isAdmin() || clsTeacher(code) || request.auth.uid == uid
           || (clsMember(code) && resource.data.role == 'guru'));
         allow create, update: if signedIn() && request.auth.uid == uid && (isAdmin() || clsTeacher(code) || clsMember(code))
-          && request.resource.data.keys().hasOnly(['name', 'role', 'q', 'd', 'h', 'at'])
+          && request.resource.data.keys().hasOnly(['name', 'role', 'q', 'd', 'h', 'at', 'show', 'dev'])
+          && (!('show' in request.resource.data) || request.resource.data.show is bool)
+          && (!('dev' in request.resource.data) || (request.resource.data.dev is string && request.resource.data.dev.size() <= 20))
           && request.resource.data.name is string && request.resource.data.name.size() <= 60
           && request.resource.data.q is string && request.resource.data.q.size() <= 300
           && request.resource.data.d is string && request.resource.data.d.size() <= 800000

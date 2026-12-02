@@ -355,14 +355,14 @@
         ${on ? `${[['#101828', 'Hitam'], ['#2F48C4', 'Biru'], ['#D92D20', 'Merah']].map(([c, n]) => `<button class="scr-c" data-act="spPen" data-v="${c}" style="background:${c}" aria-pressed="${!SPC.er && !SPC.pan && SPC.c === c}" aria-label="Pen ${n}"></button>`).join('')}
         <button class="scr-b ${SPC.er ? 'on' : ''}" data-act="spErase" aria-pressed="${!!SPC.er}">Pemadam</button><button class="scr-b" data-act="spUndo">Buat asal</button><button class="scr-b" data-act="spClear">Kosongkan</button>
         ${F ? `<button class="scr-b ${SPC.pan ? 'on' : ''}" data-act="spPan" aria-pressed="${!!SPC.pan}">${SPC.pan ? 'Mod tatal' : 'Tatal'}</button>` : ''}
-        ${shBtn}${SPO.item && canSend() ? `<button class="scr-b ${SPO.item.sent ? 'on' : ''}" data-act="spSend" ${SPO.item.sending ? 'disabled' : ''}>${SPO.item.sending ? 'Menghantar…' : SPO.item.sent ? 'Dihantar ✓ · hantar lagi' : 'Hantar kepada guru'}</button>` : ''}<button class="scr-b" data-act="spFull">${F ? 'Tutup skrin penuh' : 'Skrin penuh'}</button>` : ''}
+        ${SPO.solo ? `<a class="scr-b" href="#/papan/${esc(SPO.solo)}" style="text-decoration:none">‹ Keluar</a>` : ''}${shBtn}${SPO.item && canSend() ? `<button class="scr-b ${SPO.item.sent ? 'on' : ''}" data-act="spSend" ${SPO.item.sending ? 'disabled' : ''}>${SPO.item.sending ? 'Menghantar…' : SPO.item.sent ? 'Dihantar ✓ · hantar lagi' : 'Hantar kepada guru'}</button>` : ''}${SPO.solo ? '' : `<button class="scr-b" data-act="spFull">${F ? 'Tutup skrin penuh' : 'Skrin penuh'}</button>`}` : ''}
         ${F ? '' : `<button class="lnk" data-act="spToggle" style="padding:0 0 0 4px">${on ? 'Sembunyi' : 'Buka'}</button>`}</div>
       ${F && SPO.q ? `<div class="scr-q">${SPO.q}</div>` : ''}
       ${on ? `<div class="scr-wrap" id="scrWrap"><canvas id="spc" style="display:block;width:100%;height:${SPC.h}px;touch-action:${SPC.pan || SPC.pen ? 'pan-y' : 'none'};cursor:${SPC.pan ? 'grab' : 'crosshair'}" aria-label="Ruang kira-kira"></canvas></div>
         <div class="row sp"><span class="mut sm">${F ? (SPC.pen ? 'Pen untuk menulis, jari untuk skrol.' : 'Tekan Tatal untuk skrol dengan jari. Ruang bertambah sendiri bila menulis di bawah.') : 'Tulis dengan jari atau pen. Tidak disimpan selepas soalan ini.'}</span><button class="lnk" data-act="spMore" style="padding:0;white-space:nowrap">+ Tambah ruang</button></div>` : ''}</div>`;
   }
   let spSyncT = 0;
-  function spChanged() { if (!SPC || !SPC.sharing || !SPO || !SPO.push) return; clearTimeout(spSyncT); spSyncT = setTimeout(() => SPO.push && SPO.push(SPC), 700); }
+  function spChanged() { if (!SPC || !SPO || !SPO.push || !(SPC.sharing || SPO.sync)) return; const sp = SPC, push = SPO.push; clearTimeout(spSyncT); spSyncT = setTimeout(() => push(sp), 600); }
   function spMount() {
     const cv = document.getElementById('spc'); if (!cv || !SPC) return;
     const sp = SPC, wrap = document.getElementById('scrWrap');
@@ -795,7 +795,7 @@
   let BD = null, MYCLS = null, myClsUnsub = null;
   const htmlText = (h) => String(h).replace(/<span class="fr"><span>(.*?)<\/span><span>(.*?)<\/span><\/span>/g, '($1)/($2)').replace(/<sup>(.*?)<\/sup>/g, '^$1').replace(/<sub>(.*?)<\/sub>/g, '_$1').replace(/<br>/g, '\n').replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
   function boardClose() {
-    wakeOff(); if (!BD) return; try { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch (e) {} BD.unsubC && BD.unsubC(); BD.unsubS && BD.unsubS(); BD.unsubP && BD.unsubP(); BD.unsubM && BD.unsubM(); BD.unsubCh && BD.unsubCh(); BD.unsubVo && BD.unsubVo(); BD.unsubK && BD.unsubK(); if (BD.spObj && BD.spObj.sp && BD.spObj.sp.sharing) kerjaStop(); clearInterval(BD.hb); vcLeave(true);
+    wakeOff(); if (!BD) return; try { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch (e) {} BD.unsubC && BD.unsubC(); BD.unsubS && BD.unsubS(); BD.unsubP && BD.unsubP(); BD.unsubM && BD.unsubM(); BD.unsubCh && BD.unsubCh(); BD.unsubVo && BD.unsubVo(); BD.unsubK && BD.unsubK(); BD.unsubMine && BD.unsubMine(); if (BD.spObj && BD.spObj.sp && BD.spObj.sp.sharing && !isMurid()) kerjaStop(); clearInterval(BD.hb); vcLeave(true);
     if (BD.presOn) FB.db.collection('am_classes').doc(BD.code).collection('presence').doc(U.uid).delete().catch(() => {});
     BD = null;
   }
@@ -967,7 +967,8 @@
       const teach = BD.cls.teacher === U.uid;
       if (!prev || prev.page !== BD.cls.page || prev.q !== BD.cls.q || prev.live !== BD.cls.live || prev.name !== BD.cls.name || prev.meet !== BD.cls.meet || prev.next !== BD.cls.next || prev.note !== BD.cls.note || prev.dur !== BD.cls.dur) render(); else drawBoard();
     }, () => { if (BD) { BD.err = 'Anda tidak mempunyai akses ke papan kelas ini.'; render(); } });
-    BD.kerja = []; const kq = (BD.isT = null, ref.collection('kerja'));
+    BD.kerja = []; BD.mine = null; const kq = (BD.isT = null, ref.collection('kerja'));
+    BD.unsubMine = ref.collection('kerja').doc(U.uid).onSnapshot((d) => { if (!BD || BD.code !== code) return; BD.mine = d.exists ? d.data() : null; if (BD.mine && BD.cls && isMurid()) { spObjFor(BD.cls); kerjaApply(BD.mine); } }, () => {});
     BD.unsubK = null; BD.kerjaSub = () => { if (BD.unsubK) return; const staff = (BD.cls && BD.cls.teacher === U.uid) || ADMIN; BD.unsubK = (staff ? kq : kq.where('role', '==', 'guru')).onSnapshot((qs) => { if (!BD || BD.code !== code) return; BD.kerja = qs.docs.map((d) => Object.assign({ id: d.id }, d.data())); kerjaShow(); }, () => {}); }; if (BD.cls) BD.kerjaSub();
     BD.voice = []; BD.unsubVo = ref.collection('voice').onSnapshot((qs) => { if (!BD || BD.code !== code) return; BD.voice = qs.docs.map((d) => Object.assign({ id: d.id }, d.data())); vcSync(); voiceShow(); }, () => {});
     BD.chat = []; BD.unsubCh = ref.collection('chat').orderBy('t', 'desc').limit(150).onSnapshot((qs) => {
@@ -1042,24 +1043,45 @@
   };
   const offTxt = (c) => (c.liveAt && !(c.next && c.next > ((c.liveAt.toMillis && c.liveAt.toMillis()) || 0))) ? 'Kelas maya telah ditamatkan' : 'Kelas maya belum bermula';
   function qWide() { return window.innerWidth >= 1000; }
-  function classScratch(c, T) {
-    if (!c.q || !(c.live || T || ADMIN)) return '';
-    if (!BD.spObj || BD.spObj.q !== c.q) { if (BD.spObj && BD.spObj.sp && BD.spObj.sp.sharing) kerjaStop(); BD.spObj = { q: c.q, sp: { s: [], h: 240, c: '#101828', er: false } }; }
-    const share = T ? 'guru' : (ADMIN && P.classCode !== BD.code) ? null : 'murid';
-    return `<div style="margin:0 -4px">${scratchHTML(BD.spObj, { q: esc(c.q).replace(/\n/g, '<br>'), share, push: share ? kerjaPush : null, stop: kerjaStop })}</div>`;
+  const isMurid = () => BD && !isTeach() && !(ADMIN && P.classCode !== BD.code);
+  function spObjFor(c) {
+    const q = c.q || '';
+    if (!BD.spObj || BD.spObj.q !== q) { if (BD.spObj && BD.spObj.sp && BD.spObj.sp.sharing) kerjaStop(); BD.spObj = { q, sp: { s: [], h: 240, c: '#101828', er: false } }; if (BD.mine) kerjaApply(BD.mine); }
+    return BD.spObj;
+  }
+  function classScratch(c, T, solo) {
+    const M = isMurid();
+    if (!(M ? c.live : (c.q && (c.live || T || ADMIN)))) return '';
+    const o = spObjFor(c), share = T ? 'guru' : M ? 'murid' : null;
+    return `<div style="margin:0 -4px">${scratchHTML(o, { q: c.q ? esc(c.q).replace(/\n/g, '<br>') : '', share, sync: M, solo, push: share ? kerjaPush : null, stop: kerjaStop })}</div>`;
+  }
+  /* Penyegerakan ruang kira-kira murid antara peranti (peranti kedua sebagai papan tulis) */
+  const DEVID = (() => { try { let d = sessionStorage.getItem('am.dev'); if (!d) { d = Math.random().toString(36).slice(2, 10); sessionStorage.setItem('am.dev', d); } return d; } catch (e) { return Math.random().toString(36).slice(2, 10); } })();
+  function kerjaApply(x) {
+    if (!BD || !BD.cls || !BD.spObj || !x || x.dev === DEVID) return;
+    if ((x.q || '') !== String(BD.cls.q || '').slice(0, 300)) return;
+    const sp = BD.spObj.sp; if (sp.lastAt && x.at <= sp.lastAt) return;
+    sp.lastAt = x.at; sp.s = spDec(x.d); sp.sharing = x.show !== false && !!x.show;
+    const cv = document.getElementById('spc');
+    if (cv && SPC === sp) { const W = cv.clientWidth || 360, need = Math.round((x.h || 0) * W / 1000); if (need > sp.h) { sp.h = need; render(); } else if (cv._full) { cv._full(); const bt = document.querySelector('[data-act=spShare]'); if (bt && (bt.classList.contains('on') !== !!sp.sharing)) render(); } }
+    else if (route().r === 'papan') render();
   }
   /* ---- Perkongsian ruang kira-kira dalam kelas maya ---- */
   function kerjaPush(sp) {
     if (!BD || !BD.cls) return; const W = sp.wpx ? sp.wpx() : 360, d = spEnc(sp.s);
     if (d.length > 800000) { toast('Kerja terlalu panjang untuk dikongsi. Kosongkan sebahagian.'); return; }
-    FB.db.collection('am_classes').doc(BD.code).collection('kerja').doc(U.uid).set({ name: String(P.name || 'Pengguna').slice(0, 60), role: isTeach() ? 'guru' : 'murid', q: String(BD.cls.q || '').slice(0, 300), d, h: Math.round(sp.h * 1000 / Math.max(1, W)), at: Date.now() }).catch(() => toast('Kerja tidak dapat dikongsi. Tampal peraturan Firestore terkini.'));
+    const at = Date.now(); sp.lastAt = at;
+    FB.db.collection('am_classes').doc(BD.code).collection('kerja').doc(U.uid).set({ name: String(P.name || 'Pengguna').slice(0, 60), role: isTeach() ? 'guru' : 'murid', q: String(BD.cls.q || '').slice(0, 300), d, h: Math.round(sp.h * 1000 / Math.max(1, W)), at, show: !!sp.sharing, dev: DEVID }).catch(() => { if (sp.sharing) toast('Kerja tidak dapat dikongsi. Tampal peraturan Firestore terkini.'); });
   }
-  function kerjaStop() { if (!BD) return; FB.db.collection('am_classes').doc(BD.code).collection('kerja').doc(U.uid).delete().catch(() => {}); }
+  function kerjaStop() {
+    if (!BD) return; const ref = FB.db.collection('am_classes').doc(BD.code).collection('kerja').doc(U.uid);
+    if (isMurid() && BD.spObj) { BD.spObj.sp.sharing = false; kerjaPush(BD.spObj.sp); } else ref.delete().catch(() => {});
+  }
   const agoTxt = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'baru sahaja' : m < 60 ? m + ' minit lalu' : Math.round(m / 60) + ' jam lalu'; };
   function kerjaBody() {
     if (!BD || !BD.cls) return ''; const T = isTeach() || ADMIN, L = (BD.kerja || []);
     if (T) {
-      const ms = L.filter((x) => x.role === 'murid').sort((a, b) => b.at - a.at);
+      const ms = L.filter((x) => x.role === 'murid' && x.show !== false).sort((a, b) => b.at - a.at);
       return `<div class="row sp"><h2>Kerja murid</h2><span class="tag ${ms.length ? 't4' : 't0'}">${ms.length} dikongsi</span></div>
         ${ms.length ? ms.map((x) => `<div class="kj"><div class="row sp"><b style="font-size:14px">${esc(x.name)}</b><span class="mut sm">${agoTxt(x.at)}</span></div><div class="kj-prev" data-act="kvOpen" data-v="${esc(x.id)}" role="button" aria-label="Lihat kerja ${esc(x.name)}"><canvas data-kj="${esc(x.id)}" style="display:block;width:100%"></canvas></div><button class="lnk" style="padding:0;align-self:flex-start" data-act="kvOpen" data-v="${esc(x.id)}">Lihat besar</button></div>`).join('') + (isTeach() ? '<button class="lnk" style="padding:0;color:#B42318;align-self:flex-start" data-act="kjClear">Kosongkan senarai kerja murid</button>' : '') : '<span class="mut sm">Belum ada murid berkongsi kerja. Murid tekan "Tunjuk kepada guru" di ruang kira-kira mereka.</span>'}`;
     }
@@ -1067,6 +1089,10 @@
     if (!gx) return '';
     return `<div class="row sp"><h2>Cara kerja guru</h2><span class="tag t4">langsung</span></div><div class="kj-prev" style="max-height:none" data-act="kvOpen" data-v="${esc(gx.id)}" role="button" aria-label="Lihat cara kerja guru"><canvas data-kj="${esc(gx.id)}" style="display:block;width:100%"></canvas></div><button class="lnk" style="padding:0;align-self:flex-start" data-act="kvOpen" data-v="${esc(gx.id)}">Skrin penuh</button>`;
   }
+  const soloCardM = (c, code) => isMurid() && c.live ? `<div class="card" style="gap:8px"><h2>Tulis di peranti kedua</h2><span class="mut sm">Log masuk akaun anda yang sama di tablet, kemudian buka pautan ini atau imbas kod QR. Tablet menjadi ruang kira-kira penuh skrin. Tulisan muncul di peranti ini, dan kepada guru jika anda tekan Tunjuk kepada guru.</span>
+    ${BD.qr ? `<img alt="Kod QR pautan papan tulis murid" width="180" height="180" style="align-self:center;border-radius:8px" src="https://api.qrserver.com/v1/create-qr-code/?size=360x360&margin=8&data=${encodeURIComponent(soloLink(code))}">` : ''}
+    <div class="grid2"><button class="btn o" style="font-size:13px;padding:10px" data-act="bdSoloCopy">Salin pautan</button><button class="btn o" style="font-size:13px;padding:10px" data-act="bdQr">${BD.qr ? 'Tutup kod QR' : 'Kod QR'}</button></div>
+    <a class="lnk" style="padding:0" href="#/papan/${esc(code)}/tulis">Atau jadikan peranti ini papan tulis sahaja</a></div>` : '';
   function kerjaCard() { const b = kerjaBody(); return `<div class="card kjcard" id="kjCard" style="gap:8px;${b ? '' : 'display:none'}">${b}</div>`; }
   function kerjaShow() {
     const el = document.getElementById('kjCard'); if (el) { const b = kerjaBody(); el.innerHTML = b; el.style.display = b ? '' : 'none'; }
@@ -1086,14 +1112,23 @@
       ${qWide() ? classScratch(c, T) : ''}
       ${T && BD.picker ? `<div style="display:flex;flex-direction:column;gap:8px;${c.q ? 'border-top:1px solid #EEF0F5;padding-top:8px' : ''}"><b style="font-size:14px">Papar soalan pada papan</b><select class="inp" id="bdCh">${CH.map((x) => `<option value="${CHK(x)}">T${x.form} Bab ${x.n} · ${esc(x.name)}</option>`).join('')}</select><div class="grid2"><button class="btn o" data-act="bdPick">Batal</button><button class="btn" data-act="bdQ">Papar soalan rawak</button></div></div>` : ''}</div>`;
   }
+  V.papanSoloMurid = (code) => {
+    const c = BD.cls;
+    if (!c.live) return `<div class="wrap" style="padding-top:40px"><div class="offboard"><span class="offdot"></span><b style="font-size:17px">${offTxt(c)}</b><span class="mut sm">Papan tulis peranti kedua akan dibuka secara automatik apabila guru memulakan kelas maya.</span><a class="btn o" style="width:auto" href="#/papan/${esc(code)}">‹ Keluar</a></div></div>`;
+    const o = spObjFor(c); o.sp.full = true;
+    return classScratch(c, false, code);
+  };
   V.papan = (code, mode) => {
     if (LOCAL || !FB) return `${top('Kelas maya', 'Papan kelas', '#/')}<div class="wrap"><span class="mut">Log masuk dengan Google untuk menyertai kelas maya.</span></div>` + nav('');
     boardOpen(code);
     const back = isTeach() ? '#/guru/' + code : ADMIN ? '#/admin' : '#/';
     if (BD.err) return `${top('Kelas maya', 'Papan kelas', back)}<div class="wrap"><span class="mut">${esc(BD.err)}</span></div>` + nav('');
     if (!BD.cls) return `${top('Kelas maya', 'Papan kelas', back)}<div class="spin"></div>` + nav('');
+    BD.soloM = mode === 'tulis' && isMurid();
+    if (BD.soloM) { presenceStop(); wakeOn(); return V.papanSoloMurid(code); }
     BD.solo = mode === 'tulis' && isTeach();
     if (BD.solo) { presenceStop(); wakeOn(); setTimeout(soloFit, 60); return V.papanSolo(code); }
+    if (BD.spObj && BD.spObj.sp.full && !BD.spObj.sp.fullL) BD.spObj.sp.full = false;
     wakeOff(); presenceStart();
     const c = BD.cls, T = isTeach(), pages = Math.max(c.page || 1, ...Object.values(BD.strokes).map((x) => x.p || 1));
     const live = c.live ? '<span class="tag t4">● Berlangsung</span>' : '<span class="tag t0">Tidak berlangsung</span>';
@@ -1105,6 +1140,7 @@
       <div class="row sp" style="gap:8px">${T ? `<span class="mut sm">${BD.penOnly ? 'Mod pen: sentuhan jari diabaikan' : 'Tulis dengan jari atau pen stylus'}</span>` : '<span></span>'}<span class="row" style="gap:6px">${VC && VC.code === code ? `<button class="btn ${VC.mute ? 'g' : 'o'}" id="bdMicBtn" style="width:auto;padding:6px 12px;font-size:13px" data-act="vcMute">${VC.mute ? 'Buka mik' : 'Bisu'}</button>` : ''}<button class="btn ${BD.chatOpen ? 'o' : ''}" id="bdChatBtn" style="width:auto;padding:6px 12px;font-size:13px" data-act="bdChat">Chat kelas</button>${boardOn() ? `<button class="btn o" style="width:auto;padding:6px 12px;font-size:13px" data-act="bdFull">${BD.full ? 'Keluar skrin penuh' : 'Skrin penuh'}</button>` : ''}</span></div>
       ${qWide() ? '' : qCard(c, T)}
       ${boardOn() ? `<div id="bdWrap" style="position:relative;background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden;touch-action:${T ? 'none' : 'auto'}"><canvas id="bd" style="display:block;width:100%;cursor:${T ? 'crosshair' : 'default'}" aria-label="Papan putih kelas"></canvas></div>` : `<div class="offboard"><span class="offdot"></span><b style="font-size:17px">${offTxt(c)}</b><span class="mut sm">Papan putih luar talian. Ia akan dibuka secara automatik apabila guru memulakan kelas maya; tidak perlu muat semula halaman.</span></div>`}</div>${qWide() ? '' : classScratch(c, T) + (T || ADMIN ? '' : kerjaCard())}<div class="room-side">${qWide() ? qCard(c, T) + (T || ADMIN ? '' : kerjaCard()) : ''}${T || ADMIN ? kerjaCard() : ''}${chatBox()}<div class="side-extra">
+      ${soloCardM(c, code)}
       ${schedCardFull(code)}
       ${T ? `<div class="card" style="gap:8px"><button class="row sp" data-act="bdSet" aria-expanded="${!!BD.setOpen}" style="border:0;background:none;padding:0;width:100%;text-align:left"><h2>Tetapan kelas</h2><span class="lnk" style="padding:0">${BD.setOpen ? 'Tutup' : 'Buka'}</span></button>
         ${BD.setOpen ? `<label class="f">Pautan Google Meet<input class="inp" id="bdMeet" inputmode="url" placeholder="https://meet.google.com/abc-defg-hij" value="${esc(c.meet || '')}"></label>
@@ -1214,7 +1250,7 @@
       else if (r === 'papan' && b === 'tulis' && a) PARENT = '#/papan/' + a;
       else if (r === 'papan' && BD && BD.full && a) PARENT = isTeach() ? '#/guru/' + a : ADMIN ? '#/admin/kelas/' + a : '#/';
     }
-    app.className = (r === 'latihan' || (r === 'trial' && a === 'run' && TR && !TR.done) || r === 'daftar') ? 'nonav' : (r === 'papan' && BD && BD.solo) ? 'nonav solo-app' : '';
+    app.className = (r === 'latihan' || (r === 'trial' && a === 'run' && TR && !TR.done) || r === 'daftar') ? 'nonav' : (r === 'papan' && BD && (BD.solo || BD.soloM)) ? 'nonav solo-app' : '';
     const keepMsg = document.getElementById('bdMsg'), kv = keepMsg ? keepMsg.value : '', kf = keepMsg && document.activeElement === keepMsg;
     if (r === 'papan' && BD && BD.kv) html += kerjaViewer();
     app.innerHTML = html;
@@ -1409,7 +1445,7 @@
     spToggle: () => { try { localStorage.setItem('am.spOff', spOn() ? '1' : '0'); } catch (e) {} render(); },
     spMore: () => { SPC.h += 300; const y = window.scrollY; render(); window.scrollTo(0, y); },
     spPan: () => { SPC.pan = !SPC.pan; render(); },
-    spFull: () => { const sp = SPC; layerToggle('scrfull', !sp.full, (v) => { sp.full = v; document.body.classList.toggle('noscroll', v); if (!v) sp.pan = false; render(); if (!v) { const c = document.getElementById('scrCard'); if (c) c.scrollIntoView({ block: 'start' }); } }); },
+    spFull: () => { const sp = SPC; layerToggle('scrfull', !sp.full, (v) => { sp.full = v; sp.fullL = v; document.body.classList.toggle('noscroll', v); if (!v) sp.pan = false; render(); if (!v) { const c = document.getElementById('scrCard'); if (c) c.scrollIntoView({ block: 'start' }); } }); },
     spShare: () => { if (!SPO || !SPO.push) return; const sp = SPC; if (sp.sharing) { sp.sharing = false; SPO.stop && SPO.stop(); toast('Berhenti berkongsi.'); } else { sp.sharing = true; SPO.push(sp); toast(SPO.share === 'guru' ? 'Murid kini boleh melihat ruang kira-kira anda.' : 'Guru kini boleh melihat kerja anda.'); } render(); },
     schNew: () => { SCH.edit = 'new'; schedShow(); layerOpen('sch', () => { if (SCH) { SCH.edit = null; schedShow(); } }); },
     schEdit: (d) => { SCH.edit = d.v; schedShow(); layerOpen('sch', () => { if (SCH) { SCH.edit = null; schedShow(); } }); const el = document.getElementById('schAt'); if (el) el.scrollIntoView({ block: 'center' }); },

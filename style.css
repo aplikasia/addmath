@@ -193,3 +193,4 @@ body.noscroll .room-side,body.noscroll .room-main{position:static!important;z-in
 
 .card.scr.full{overscroll-behavior:none;touch-action:manipulation}
 .kview .scr-wrap{display:block;border:1px solid #C9D6EA;border-radius:10px;background-color:#fff;background-image:linear-gradient(to right,#DCE6F5 1px,transparent 1px),linear-gradient(to bottom,#DCE6F5 1px,transparent 1px);background-size:20px 20px}
+.bd-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 10px;background:var(--card,#fff);border:1px solid var(--line);border-radius:14px}

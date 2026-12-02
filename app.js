@@ -1211,6 +1211,17 @@
     return `<div class="kview" role="dialog" aria-label="Kerja ${esc(x.name)}"><div class="row sp" style="gap:8px"><div style="min-width:0"><b>${x.role === 'guru' ? 'Cara kerja guru' : esc(x.name)}</b><div class="mut sm">${agoTxt(x.at)} · dikemas kini secara langsung</div></div><button class="btn o" style="width:auto;padding:8px 14px" data-act="kvClose">Tutup</button></div>
       ${x.q ? `<div class="scr-q">${esc(x.q).replace(/\n/g, '<br>')}</div>` : ''}<div class="scr-wrap" style="flex:1;overflow-y:auto"><canvas id="kvCanvas" style="display:block;width:100%"></canvas></div></div>`;
   }
+  function boardTools(pages) {
+    const sb = 'width:auto;padding:8px 12px;font-size:13px';
+    return `<div class="bd-tools" role="toolbar" aria-label="Alat papan putih">
+      <span class="row" style="gap:6px">${PENS.map(([col, nm]) => `<button data-act="bdPen" data-v="${col}" aria-label="Pen ${nm}" aria-pressed="${!BD.erase && BD.color === col}" style="width:36px;height:36px;border-radius:99px;background:${col};border:${!BD.erase && BD.color === col ? '3px solid #FFB020' : '2px solid #fff'};box-shadow:0 0 0 1px var(--line)"></button>`).join('')}</span>
+      <button class="btn o" style="${sb};${BD.w === 8 ? 'background:var(--pri2)' : ''}" data-act="bdWidth">${BD.w === 8 ? 'Tebal' : 'Nipis'}</button>
+      <button class="btn o" style="${sb};${BD.erase ? 'background:var(--pri);color:#fff' : ''}" data-act="bdErase" aria-pressed="${BD.erase}">Pemadam</button>
+      <button class="btn o" style="${sb}" data-act="bdUndo">Buat asal</button>
+      <button class="btn o" style="${sb}" data-act="bdPick">Soalan</button>
+      <button class="btn o" style="${sb};border-color:#B42318;color:#B42318" data-act="bdClear">Kosongkan halaman ${BD.page}</button>
+      ${pages > 1 ? '<button class="lnk" style="color:#B42318;padding:0 4px" data-act="bdClearAll">Kosongkan semua halaman</button>' : ''}</div>`;
+  }
   function qCard(c, T) {
     if (!c.q && !(T && BD.picker)) return '';
     return `<div class="card qcard" style="gap:8px">
@@ -1245,7 +1256,7 @@
       ${c.live ? '' : T || ADMIN ? `<div class="tip" style="padding:10px 12px;background:#FFFAEB;border-color:#FEC84B"><span style="font-size:13px"><b>Papan luar talian.</b> ${T ? 'Murid tidak nampak papan ini sehingga anda tekan Mula kelas maya. Anda boleh sediakan tulisan dahulu.' : 'Murid tidak nampak papan ini kerana kelas maya tidak berlangsung.'}</span></div>` : ''}
       <div class="row sp" style="gap:8px">${T ? `<span class="mut sm">${BD.penOnly ? 'Mod pen: sentuhan jari diabaikan' : 'Tulis dengan jari atau pen stylus'}</span>` : '<span></span>'}<span class="row" style="gap:6px">${VC && VC.code === code ? `<button class="btn ${VC.mute ? 'g' : 'o'}" id="bdMicBtn" style="width:auto;padding:6px 12px;font-size:13px" data-act="vcMute">${VC.mute ? 'Buka mik' : 'Bisu'}</button>` : ''}<button class="btn ${BD.chatOpen ? 'o' : ''}" id="bdChatBtn" style="width:auto;padding:6px 12px;font-size:13px" data-act="bdChat">Chat kelas</button>${boardOn() ? `<button class="btn o" style="width:auto;padding:6px 12px;font-size:13px" data-act="bdFull">${BD.full ? 'Keluar skrin penuh' : 'Skrin penuh'}</button>` : ''}</span></div>
       ${qWide() ? '' : qCard(c, T)}
-      ${boardOn() ? `<div id="bdWrap" style="position:relative;background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden;touch-action:${T ? 'none' : 'auto'}"><canvas id="bd" style="display:block;width:100%;cursor:${T ? 'crosshair' : 'default'}" aria-label="Papan putih kelas"></canvas></div>` : `<div class="offboard"><span class="offdot"></span><b style="font-size:17px">${offTxt(c)}</b><span class="mut sm">Papan putih luar talian. Ia akan dibuka secara automatik apabila guru memulakan kelas maya; tidak perlu muat semula halaman.</span></div>`}</div>${qWide() ? '' : classScratch(c, T) + (T || ADMIN ? '' : kerjaCard())}<div class="room-side">${qWide() ? qCard(c, T) + (T || ADMIN ? '' : kerjaCard()) : ''}${T || ADMIN ? kerjaCard() : ''}${chatBox()}<div class="side-extra">
+      ${boardOn() ? `<div id="bdWrap" style="position:relative;background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden;touch-action:${T ? 'none' : 'auto'}"><canvas id="bd" style="display:block;width:100%;cursor:${T ? 'crosshair' : 'default'}" aria-label="Papan putih kelas"></canvas></div>` : `<div class="offboard"><span class="offdot"></span><b style="font-size:17px">${offTxt(c)}</b><span class="mut sm">Papan putih luar talian. Ia akan dibuka secara automatik apabila guru memulakan kelas maya; tidak perlu muat semula halaman.</span></div>`}${T && boardOn() ? boardTools(pages) : ''}</div>${qWide() ? '' : classScratch(c, T) + (T || ADMIN ? '' : kerjaCard())}<div class="room-side">${qWide() ? qCard(c, T) + (T || ADMIN ? '' : kerjaCard()) : ''}${T || ADMIN ? kerjaCard() : ''}${chatBox()}<div class="side-extra">
       ${soloCardM(c, code)}
       ${schedCardFull(code)}
       ${T ? `<div class="card" style="gap:8px"><button class="row sp" data-act="bdSet" aria-expanded="${!!BD.setOpen}" style="border:0;background:none;padding:0;width:100%;text-align:left"><h2>Tetapan kelas</h2><span class="lnk" style="padding:0">${BD.setOpen ? 'Tutup' : 'Buka'}</span></button>
@@ -1258,14 +1269,6 @@
         <div class="grid2"><button class="btn o" style="font-size:13px;padding:10px" data-act="bdSoloCopy">Salin pautan</button><button class="btn o" style="font-size:13px;padding:10px" data-act="bdQr">${BD.qr ? 'Tutup kod QR' : 'Kod QR'}</button></div>
         <a class="lnk" style="padding:0" href="#/papan/${esc(code)}/tulis">Atau jadikan peranti ini papan tulis sahaja</a></div>` : ''}
       ${c.meet ? `<a class="btn g" href="${esc(c.meet)}" target="_blank" rel="noopener">${T ? 'Buka Google Meet' : c.live ? 'Sertai video (Google Meet)' : 'Buka Google Meet kelas'}</a>` : ''}</div>`;
-    if (T) {
-      h += `<div class="row" style="flex-wrap:wrap;gap:8px">${PENS.map(([col, nm]) => `<button data-act="bdPen" data-v="${col}" aria-label="Pen ${nm}" aria-pressed="${!BD.erase && BD.color === col}" style="width:38px;height:38px;border-radius:99px;background:${col};border:${!BD.erase && BD.color === col ? '3px solid #FFB020' : '2px solid #fff'};box-shadow:0 0 0 1px var(--line)"></button>`).join('')}
-          <button class="btn o" style="width:auto;padding:8px 10px;font-size:13px;${BD.w === 8 ? 'background:var(--pri2)' : ''}" data-act="bdWidth">${BD.w === 8 ? 'Tebal' : 'Nipis'}</button>
-          <button class="btn o" style="width:auto;padding:8px 10px;font-size:13px;${BD.erase ? 'background:var(--pri);color:#fff' : ''}" data-act="bdErase" aria-pressed="${BD.erase}">Pemadam</button></div>
-        <div class="grid2"><button class="btn o" style="font-size:13px;padding:10px" data-act="bdUndo">Buat asal</button><button class="btn o" style="font-size:13px;padding:10px" data-act="bdPick">Soalan</button></div>
-        <button class="btn o" style="border-color:#B42318;color:#B42318" data-act="bdClear">Kosongkan papan halaman ${BD.page}</button>
-        ${pages > 1 ? '<button class="lnk" style="color:#B42318;align-self:center" data-act="bdClearAll">Kosongkan semua halaman</button>' : ''}`;
-    }
     if (!T && (ADMIN || c.live)) h += `<span class="mut sm center">${ADMIN ? 'Mod pantau admin: anda melihat papan tanpa mengganggu kelas.' : 'Anda sedang melihat papan guru secara langsung.'}</span>`;
 
     h += `<div class="card voicecard" id="bdVoice" style="gap:8px">${voiceCard()}</div>`;
